@@ -39,7 +39,7 @@
     view.innerHTML = `<div class="home">
       <section class="home-hero">
         <div class="home-copy">
-          <small>Palette Lab</small>
+          <small>Huemuse</small>
           <h2>Find colours you love,<br>and see them at work.</h2>
           <p>Choose a palette and try it on a real design, your picture, video, logo or code. Then copy or download it.</p>
           <div class="home-cta"><button class="home-btn solid" type="button" data-to="preview">Start choosing colours</button><button class="home-btn" type="button" data-to="book">Colour Book</button></div>

@@ -1,4 +1,4 @@
-// Palette data for Palette Lab.
+// Palette data for Huemuse.
 // CURATED: Section|Best for|Name|light or dark|moods|bg surface text primary accent|why it works
 // Roles are set by hand and checked for contrast when the page loads.
 window.CURATED_RAW = `

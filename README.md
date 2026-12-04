@@ -1,4 +1,4 @@
-# Palette Lab
+# Huemuse
 
 Find colour palettes and try them on real work: website designs, your own pictures, videos, logos and HTML/CSS/JS pages.
 
