@@ -756,3 +756,11 @@ body[data-page="home"] main { padding:16px 18px 32px; }
 .part-pick div button { width:26px; height:26px; border-radius:7px; border:1px solid rgba(0,0,0,.15); }
 .part-pick label { display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
 .part-pick label input { width:34px; height:22px; border:0; padding:0; background:none; }
+
+/* Size button and its options */
+.dock-designs { display:none !important; }
+.dock > button[data-tool="size"] span small { display:block; font-size:9px; font-weight:600; opacity:.7; }
+.size-opt { display:flex; align-items:center; gap:10px; }
+.size-opt i { font-style:normal; width:22px; text-align:center; }
+.size-opt span { flex:1; } .size-opt small { font-weight:500; font-size:11.5px; color:var(--ui-mute); }
+.size-opt[aria-pressed="true"] { border-color:#1F1C18; box-shadow:0 0 0 1px #1F1C18; }

@@ -104,48 +104,58 @@
   document.body.append(drawer, dock);
   const body = drawer.querySelector(".drawer-body"), title = drawer.querySelector("h3");
   let open = "";
-  const TOOLS = [["paint", "🖌", "Paint part"], ["import", "⤒", "Import"], ["download", "⤓", "Download"], ["original", "◐", "Original colours"],
+  const TOOLS = [["size", "⛶", "Size"], ["paint", "🖌", "Paint part"], ["import", "⤒", "Import"], ["download", "⤓", "Download"], ["original", "◐", "Original colours"],
     ["current", "●", "Current colours"], ["swipe", "⇆", "Swipe"], ["fav", "♥", "Favourite"], ["more", "⋯", "More"]];
   TOOLS.forEach(([id, icon, label]) => {
     const b = document.createElement("button"); b.type = "button"; b.dataset.tool = id; b.innerHTML = `<i>${icon}</i><span>${label}</span>`;
     b.onclick = () => { if (id === "bucket") return pickUp(); if (id === "fav") keepCurrent(); if (id === "swipe") { if (open !== "swipe") show_("swipe"); return move(1); } show_(id === "fav" ? "fav" : open === id ? "" : id); };
     dock.append(b);
   });
-  // Sizes: web pages get screen widths, pictures, videos and logos get shapes.
-  const SCREENS = [["desktop", "🖥", "Web page"], ["tablet", "▭", "Tablet"], ["mobile", "📱", "Mobile"]];
-  const SHAPES = [["original", "⛶", "Original", null], ["landscape", "▬", "Landscape", 16 / 9], ["portrait", "▮", "Portrait", 9 / 16], ["square", "■", "Square", 1]];
-  const sizes = { web: "desktop", image: "original", video: "original", logo: "original", ...store.get("pl3-size", {}) };
+  // One Size button: screens (desktop, tablet, mobile) and shapes (original, landscape, portrait, square) on every page.
+  // [id, icon, name, shape, screen width]
+  const SIZES = [["original", "⛶", "Original", null, null], ["desktop", "🖥", "Desktop", 16 / 10, null], ["tablet", "▭", "Tablet", 3 / 4, 820], ["mobile", "📱", "Mobile", 390 / 844, 390],
+    ["landscape", "▬", "Landscape", 16 / 9, null], ["portrait", "▮", "Portrait", 9 / 16, null], ["square", "■", "Square", 1, null]];
+  const sizes = { web: "original", image: "original", video: "original", logo: "original", ...store.get("pl3-size", {}) };
   const kind = () => (["image", "video", "logo"].includes(S.page) ? S.page : "web");
-  const shapeRatio = () => (kind() === "web" ? null : SHAPES.find((x) => x[0] === sizes[kind()])?.[3] || null);
-  const designs = document.createElement("div"); designs.className = "dock-designs"; designs.setAttribute("role", "group"); designs.setAttribute("aria-label", "Size");
-  dock.prepend(designs);
-  let shownKind = "";
-  function markSizes() {
-    const k = kind();
-    if (k !== shownKind) {
-      shownKind = k; designs.innerHTML = "";
-      (k === "web" ? SCREENS : SHAPES).forEach(([id, icon, label]) => {
-        const b = document.createElement("button"); b.type = "button"; b.dataset.size = id; b.innerHTML = `<i>${icon}</i><span>${label}</span>`;
-        b.onclick = () => { sizes[kind()] = id; store.set("pl3-size", sizes); markSizes(); fitSize(); window.activeMedia?.redraw?.(); };
-        designs.append(b);
-      });
-    }
-    designs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.size === sizes[k]));
+  const sizeOf = () => SIZES.find((x) => x[0] === sizes[kind()]) || SIZES[0];
+  const shapeRatio = () => (kind() === "web" ? null : sizeOf()[3]);
+  function setSize(id) { sizes[kind()] = id; store.set("pl3-size", sizes); markSizes(); fitSize(); window.activeMedia?.redraw?.(); if (open === "size") render(); }
+  function markSizes() { const b = dock.querySelector('[data-tool="size"] span'); if (b) b.innerHTML = `Size<small>${sizeOf()[2]}</small>`; }
+  function sizePage() {
+    const now = sizes[kind()];
+    const group = (title, ids) => { body.append(heading(title)); ids.forEach((id) => { const [, icon, name, r, w] = SIZES.find((x) => x[0] === id);
+      const b = document.createElement("button"); b.type = "button"; b.className = "act size-opt"; b.setAttribute("aria-pressed", id === now);
+      b.innerHTML = `<i>${icon}</i><span>${name}</span><small>${{ original: "as it is", desktop: "full width · 16 : 10", tablet: "820 px · 3 : 4", mobile: "390 px · phone", landscape: "16 : 9", portrait: "9 : 16", square: "1 : 1" }[id]}</small>`;
+      b.onclick = () => setSize(id); body.append(b); }); };
+    group("Screens", ["original", "desktop", "tablet", "mobile"]);
+    group("Shapes", ["landscape", "portrait", "square"]);
   }
   // Shape the preview: the chosen size, or the file's own shape.
   function fitSize() {
     const k = kind();
-    if (S.page === "lab") { const f = $("lab-frame"), w = { desktop: "100%", tablet: "820px", mobile: "390px" }[sizes.web]; if (f.style.width !== w) f.style.width = w; return; }
+    const [id, , , shape, screen] = sizeOf(), set = (el, p, v) => el.style.setProperty(p, v, "important");
+    if (S.page === "lab") {
+      const f = $("lab-frame"), room = $("lab-wrap").clientWidth || innerWidth, tall = innerHeight - 22;
+      f.style.removeProperty("height");
+      if (id === "original" || id === "desktop") f.style.width = "100%";
+      else if (screen) f.style.width = screen + "px";
+      else { const w = Math.min(room, Math.max(240, tall * shape)); f.style.width = w + "px"; set(f, "height", w / shape + "px"); }
+      return;
+    }
     const root = $("stage").firstElementChild; if (!root || S.compare) return;
     const box = k === "video" ? root.querySelector(".video") : k === "image" ? root.querySelector(".i-frame") : root;
     if (!box) return;
     ["width", "height", "min-height", "max-width", "margin-left", "margin-right", "aspect-ratio"].forEach((p) => box.style.removeProperty(p));
+    ["width", "height", "min-height", "overflow"].forEach((p) => root.style.removeProperty(p));
     root.style.removeProperty("max-width"); root.style.removeProperty("margin"); root.classList.remove("narrow", "mid");
-    const room = $("stage").clientWidth, set = (el, p, v) => el.style.setProperty(p, v, "important");
+    const room = $("stage").clientWidth;
     if (!room) return;
     if (k === "web") {
-      const w = { desktop: null, tablet: 820, mobile: 390 }[sizes.web];
-      if (w) { set(root, "max-width", w + "px"); set(root, "margin", "0 auto"); }
+      if (screen) { set(root, "max-width", screen + "px"); set(root, "margin", "0 auto"); }
+      else if (shape && id !== "desktop") {
+        const tall = innerHeight - 24, w = Math.min(room, Math.max(240, tall * shape));
+        set(root, "width", w + "px"); set(root, "max-width", "100%"); set(root, "margin", "0 auto"); set(root, "height", w / shape + "px"); set(root, "min-height", "0px"); set(root, "overflow", "auto");
+      }
     } else {
       let ratio = shapeRatio();
       if (!ratio && k === "video" && videoState.url) { const v = root.querySelector("video"); if (v?.videoWidth) ratio = v.videoWidth / v.videoHeight; }
@@ -528,7 +538,7 @@
       S.variants.forEach((v) => { const b = palCard(v); b.onclick = () => { show(v); if (inLab()) window.Lab.usePalette(); render(); }; body.append(b); });
     }
   }
-  const PAGES_ = { paint: ["Paint part", paintPage], import: ["Import", importPage], download: ["Download", downloadPage], original: ["Original colours", originalPage], current: ["Current colours", currentPage], swipe: ["Swipe", swipePage], fav: ["Favourites", favPage], more: ["More", morePage] };
+  const PAGES_ = { paint: ["Paint part", paintPage], import: ["Import", importPage], download: ["Download", downloadPage], original: ["Original colours", originalPage], current: ["Current colours", currentPage], swipe: ["Swipe", swipePage], fav: ["Favourites", favPage], size: ["Size", sizePage], more: ["More", morePage] };
   function render() {
     if (!open) return;
     const at = body.scrollTop, x = body.querySelector(".pal-strip")?.scrollLeft;
