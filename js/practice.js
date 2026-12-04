@@ -471,5 +471,7 @@
     _test: { swapCss, swapHtml, swapJs, scan, outputs, applyPalette, add, L }
   };
   $("lab-reset").after(Object.assign(document.createElement("span"), { className: "spacer" }), $("lab-sample"), $("lab-clear"));
-  if (!L.files.length) loadSample(); else refresh();
+  // The old three-page "Atelier" sample, saved by an earlier version, is swapped for the new one.
+  const oldSample = L.files.length && L.files.every((f) => ["index.html", "shop.html", "about.html", "style.css", "script.js"].includes(f.name)) && /<nav><b>Atelier<\/b>/.test(file("index.html")?.text || "");
+  if (!L.files.length || oldSample) loadSample(); else refresh();
 })();
