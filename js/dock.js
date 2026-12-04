@@ -135,6 +135,15 @@
       b.onclick = () => setSize(id); body.append(b); }); };
     group("Screens", ["original", "desktop", "tablet", "mobile"]);
     group("Shapes", ["landscape", "portrait", "square"]);
+    if (kind() === "image" || kind() === "video") {
+      const what = kind() === "video" ? "video" : "picture";
+      body.append(heading(`How your ${what} sits in the size`));
+      [[false, `Fit the whole ${what}`, "nothing is cut"], [true, "Fill the size", "edges are cut"]].forEach(([v, label, hint]) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "act size-opt"; b.setAttribute("aria-pressed", !!sizes.fill === v);
+        b.innerHTML = `<span>${label}</span><small>${hint}</small>`;
+        b.onclick = () => { sizes.fill = v; store.set("pl3-size", sizes); fitSize(); window.activeMedia?.redraw?.(); render(); }; body.append(b);
+      });
+    }
   }
   // Shape the preview: the chosen size, or the file's own shape.
   function fitSize() {
@@ -594,6 +603,7 @@
     refresh() { paintSheet(); markSizes(); fitSize(); if (open) queueMicrotask(render); },
     fit: () => fitSize(),
     ratio: () => shapeRatio(),
+    fill: () => !!sizes.fill,
     reset() { delete own[key()]; paintSheet(); },
     open: show_,
     // A dotted box on My Page was clicked: show its colours and wait for one.

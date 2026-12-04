@@ -135,8 +135,15 @@ function painter(canvas) {
   gl.attachShader(prog, make(gl.FRAGMENT_SHADER, `precision mediump float; varying vec2 uv; uniform vec2 crop; uniform sampler2D img; uniform sampler2D map; uniform float useMap; uniform float sel; uniform float hasSel; uniform vec3 src[${SLOTS}]; uniform vec3 dst[${SLOTS}]; uniform float reach[${SLOTS}]; uniform vec4 adj;
     vec3 shade(vec3 c){ float y = dot(c, vec3(.299,.587,.114)); return vec3(y, (c.b-y)*1.13, (c.r-y)*1.43); }
     void main(){
-      vec2 st = (uv - 0.5) * crop + 0.5; vec4 p = texture2D(img, st); vec3 add = vec3(0.0); float picked = 0.0;
-      if (useMap > 0.5) { vec4 m = texture2D(map, st); add = (m.rgb * 255.0 - 128.0) / 127.0; picked = m.a; }
+      vec2 st = (uv - 0.5) * crop + 0.5; vec4 p; vec2 mst = st; vec3 add = vec3(0.0); float picked = 0.0;
+      bool side = st.x < 0.0 || st.x > 1.0, cap = st.y < 0.0 || st.y > 1.0;
+      if (side || cap) {
+        // Fit mode: the space around the file takes the average colour of that edge, so it blends in.
+        vec2 e = clamp(st, 0.004, 0.996); vec3 acc = vec3(0.0);
+        for (int i = 0; i < 24; i++) { float t = (float(i) + 0.5) / 24.0; acc += texture2D(img, side ? vec2(e.x, t) : vec2(t, e.y)).rgb; }
+        p = vec4(acc / 24.0, 1.0); mst = side ? vec2(e.x, 0.004) : vec2(0.004, e.y);
+      } else p = texture2D(img, st);
+      if (useMap > 0.5) { vec4 m = texture2D(map, mst); add = (m.rgb * 255.0 - 128.0) / 127.0; picked = m.a; }
       else {
         // Each pixel belongs to its nearest colour group, so a change never leaks into other colours.
         float sum = 0.0; vec3 ps = shade(p.rgb);
@@ -170,8 +177,9 @@ function painter(canvas) {
   return {
     // opts.map: picture parts {W,H,data}; opts.sel: index of the picked colour group (video), -1 for none.
     draw(source, w, h, list, original, opts = {}) {
-      // A chosen shape keeps the middle of the file and trims the rest, in downloads too.
-      const want = window.Dock?.ratio(), own = w / h, cx = want && want < own ? want / own : 1, cy = want && want > own ? own / want : 1;
+      // A chosen shape either holds the whole file ("fit") or fills the shape and trims the rest. Downloads match.
+      const want = window.Dock?.ratio(), own = w / h, fill = window.Dock?.fill();
+      const cx = !want ? 1 : fill ? Math.min(1, want / own) : Math.max(1, want / own), cy = !want ? 1 : fill ? Math.min(1, own / want) : Math.max(1, own / want);
       const k = Math.min(1, 1920 / Math.max(w * cx, h * cy)), cw = Math.max(2, Math.round(w * cx * k / 2) * 2), ch = Math.max(2, Math.round(h * cy * k / 2) * 2);
       canvas.dataset.cx = cx; canvas.dataset.cy = cy; canvas.dataset.full = own;
       if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
@@ -259,7 +267,9 @@ function pixelAt(e, canvas, source, w, h) {
   const r = canvas.getBoundingClientRect(), k = Math.min(r.width / canvas.width, r.height / canvas.height);
   const u = (e.clientX - r.left - (r.width - canvas.width * k) / 2) / (canvas.width * k), v = (e.clientY - r.top - (r.height - canvas.height * k) / 2) / (canvas.height * k);
   if (u < 0 || v < 0 || u >= 1 || v >= 1) return null;
-  const x = w * ((u - .5) * (Number(canvas.dataset.cx) || 1) + .5), y = h * ((v - .5) * (Number(canvas.dataset.cy) || 1) + .5);
+  const fx = (u - .5) * (Number(canvas.dataset.cx) || 1) + .5, fy = (v - .5) * (Number(canvas.dataset.cy) || 1) + .5;
+  if (fx < 0 || fy < 0 || fx >= 1 || fy >= 1) return null; // the space around a fitted file
+  const x = w * fx, y = h * fy;
   const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d"); g.drawImage(source, Math.floor(x), Math.floor(y), 1, 1, 0, 0, 1, 1);
   return hexOf([...g.getImageData(0, 0, 1, 1).data].slice(0, 3));
 }
@@ -293,6 +303,7 @@ function partAt(e, canvas, seg) {
   const u = (e.clientX - r.left - (r.width - canvas.width * k) / 2) / (canvas.width * k), v = (e.clientY - r.top - (r.height - canvas.height * k) / 2) / (canvas.height * k);
   if (u < 0 || v < 0 || u >= 1 || v >= 1) return -1;
   const x = (u - .5) * (Number(canvas.dataset.cx) || 1) + .5, y = (v - .5) * (Number(canvas.dataset.cy) || 1) + .5;
+  if (x < 0 || y < 0 || x >= 1 || y >= 1) return -1;
   return seg.parts[Math.min(seg.H - 1, Math.floor(y * seg.H)) * seg.W + Math.min(seg.W - 1, Math.floor(x * seg.W))];
 }
 function wireCanvas(canvas, panel, source, size) {
