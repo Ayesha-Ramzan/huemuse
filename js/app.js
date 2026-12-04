@@ -129,7 +129,7 @@ function note(text) { const p = document.createElement("p"); p.className = "note
 
 // ================= Showing a palette =================
 function show(p, ctx) {
-  if (S.cur && S.cur.key !== p.key) window.Dock?.reset();
+  if (S.cur && S.cur.key !== p.key && !String(p.key).startsWith("edit::")) window.Dock?.reset();
   S.cur = p; if (ctx) S.ctx = ctx;
   store.set("pl3-cur", slim(p));
   if (S.variantsFor !== p.key && !S.variants.some((v) => v.key === p.key)) { S.variantsFor = null; S.variants = []; }

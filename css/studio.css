@@ -744,3 +744,15 @@ body[data-page="home"] main { padding:16px 18px 32px; }
 .home-pals { grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); }
 .home-label { margin-top:12px; }
 @media (max-width:860px) { body[data-page="home"] main { padding:12px 10px 32px; } }
+
+/* Paint part: pick a part, then its bucket */
+.feat.picked { border-color:#1F1C18; box-shadow:0 0 0 1px #1F1C18; }
+.feat.armed { background:#FFF9EC; }
+.feat .part-bucket { width:34px; height:30px; font-size:15px; border-radius:8px; }
+.feat .part-bucket[aria-pressed="true"] { background:#1F1C18; border-color:#1F1C18; }
+.part-pick { border:1px solid #ECE7DD; border-radius:11px; background:#fff; padding:8px; display:grid; gap:5px; margin:-2px 0 4px; }
+.part-pick small { font-size:11px; color:var(--ui-mute); }
+.part-pick div { display:flex; flex-wrap:wrap; gap:5px; }
+.part-pick div button { width:26px; height:26px; border-radius:7px; border:1px solid rgba(0,0,0,.15); }
+.part-pick label { display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+.part-pick label input { width:34px; height:22px; border:0; padding:0; background:none; }

@@ -104,11 +104,11 @@
   document.body.append(drawer, dock);
   const body = drawer.querySelector(".drawer-body"), title = drawer.querySelector("h3");
   let open = "";
-  const TOOLS = [["paint", "🖌", "Paint part"], ["bucket", "🪣", "Bucket"], ["import", "⤒", "Import"], ["download", "⤓", "Download"], ["original", "◐", "Original colours"],
+  const TOOLS = [["paint", "🖌", "Paint part"], ["import", "⤒", "Import"], ["download", "⤓", "Download"], ["original", "◐", "Original colours"],
     ["current", "●", "Current colours"], ["swipe", "⇆", "Swipe"], ["fav", "♥", "Favourite"], ["more", "⋯", "More"]];
   TOOLS.forEach(([id, icon, label]) => {
     const b = document.createElement("button"); b.type = "button"; b.dataset.tool = id; b.innerHTML = `<i>${icon}</i><span>${label}</span>`;
-    b.onclick = () => { if (id === "bucket") return pickUp(); if (id === "fav") keepCurrent(); show_(id === "fav" ? "fav" : open === id ? "" : id); };
+    b.onclick = () => { if (id === "bucket") return pickUp(); if (id === "fav") keepCurrent(); if (id === "swipe") { if (open !== "swipe") show_("swipe"); return move(1); } show_(id === "fav" ? "fav" : open === id ? "" : id); };
     dock.append(b);
   });
   // Sizes: web pages get screen widths, pictures, videos and logos get shapes.
@@ -170,9 +170,6 @@
   function turn(d) { step(d); if (inLab()) window.Lab.usePalette(); render(); }
 
   // Bucket: pick a colour up from anywhere on the screen, or drag the bucket and drop it on a part.
-  const bucketBtn = dock.querySelector('[data-tool="bucket"]');
-  bucketBtn.draggable = true; bucketBtn.title = "Click to pick a colour from anywhere. Drag it onto a part to drop the colour there.";
-  bucketBtn.ondragstart = (e) => dragStart(e, S.bucket || S.cur.roles.primary);
   async function pickUp() {
     if (!window.EyeDropper) { $("custom-color").click(); return toast("Screen picking is not available here. Choose a colour instead."); }
     try { const r = await new EyeDropper().open(); setBucket(r.sRGBHex); toast("Colour picked up. Now click where you want to drop it."); } catch {}
@@ -239,26 +236,42 @@
     bar.querySelector('[data-a="reset"]').onclick = () => { $("reset-paint").disabled = false; $("reset-paint").click(); syncPaintUi(); render(); };
     return bar;
   }
+  // Paint part: select a part, press its bucket, then click any colour. Only that part changes.
+  let picked = "", armed = false;
+  const findItem = (name) => items().flatMap(([, list]) => list).find((x) => x.name === name);
   function paintPage() {
-    body.append(bucketControls());
-    body.append(note(mediaNow() ? "Click a row to use the bucket colour, or right-click it to choose." : "One colour: click a row (uses the bucket) or right-click it. All colours at once: pick a palette below."));
-    if (!mediaNow()) body.append(heading("Palettes · swipe or scroll"), paletteStrip());
-    if (inLab() && !window.Lab.hasFiles()) body.append(note("Import your code first, then these features will colour it."));
+    const tools = document.createElement("div"); tools.className = "paint-tools";
+    tools.innerHTML = `<button class="mini-btn" type="button" data-a="undo" ${$("undo").disabled ? "disabled" : ""}>Undo</button><button class="mini-btn" type="button" data-a="reset">Reset all</button>`;
+    tools.querySelector('[data-a="undo"]').onclick = () => { $("undo").click(); render(); };
+    tools.querySelector('[data-a="reset"]').onclick = () => { $("reset-paint").disabled = false; $("reset-paint").click(); syncPaintUi(); render(); };
+    body.append(tools, note("1. Click a part.  2. Press its 🪣 bucket.  3. Click any colour. The colour goes only into that part."));
+    if (inLab() && !window.Lab.hasFiles()) body.append(note("Import your code first, then its parts will show here."));
     items().forEach(([group, list]) => {
       body.append(heading(group));
       list.forEach((item) => {
-        const row = document.createElement("div"); row.className = "feat" + (item.changed ? " on" : ""); row.tabIndex = 0;
-        row.innerHTML = `<i ${item.now || item.preview ? `style="background:${item.now || item.preview}"` : ""}></i><span><b>${esc(item.name)}</b><small>${item.now ? `${esc(Book.info(item.now).name)} · ${Book.info(item.now).no || "custom"} · ${item.now}` : item.preview ? `${esc(Book.info(item.preview).name)} · ${item.preview}` : "follows the palette"}</small></span>
-          <button type="button" data-d="-1" aria-label="Previous colour">‹</button><button type="button" data-d="1" aria-label="Next colour">›</button><button type="button" data-d="0" aria-label="Remove colour" ${item.changed ? "" : "disabled"}>✕</button>`;
-        const cycle = (d) => { const c = paletteColours(), i = c.indexOf(item.now); item.set(c[i < 0 ? (d > 0 ? 0 : c.length - 1) : (i + d + c.length) % c.length]); };
-        row.querySelectorAll("button").forEach((b) => { b.onclick = (e) => { e.stopPropagation(); Number(b.dataset.d) ? cycle(Number(b.dataset.d)) : item.clear(); }; });
-        row.onclick = (e) => { if (row.dataset.swiped) return; S.bucket ? item.set(S.bucket) : colourMenu(e, item); };
-        row.onkeydown = (e) => { if (e.key === "Enter" && S.bucket) item.set(S.bucket); };
+        const shown = item.now || item.preview, sel = item.name === picked, wait = sel && armed;
+        const row = document.createElement("div"); row.className = "feat" + (item.changed ? " on" : "") + (sel ? " picked" : "") + (wait ? " armed" : ""); row.tabIndex = 0;
+        row.innerHTML = `<i ${shown ? `style="background:${shown}"` : ""}></i><span><b>${esc(item.name)}</b><small>${wait ? "Now click any colour…" : shown ? `${esc(Book.info(shown).name)} · ${Book.info(shown).no || "custom"} · ${shown}` : "follows the palette"}</small></span>
+          <button type="button" class="part-bucket" aria-pressed="${wait}" title="Fill this part: press, then click a colour">🪣</button><button type="button" data-a="x" aria-label="Remove colour" ${item.changed ? "" : "disabled"}>✕</button>`;
+        row.onclick = () => { if (picked !== item.name) armed = false; picked = item.name; render(); };
+        row.querySelector(".part-bucket").onclick = (e) => { e.stopPropagation(); armed = !(sel && armed); picked = item.name; render(); };
+        row.querySelector('[data-a="x"]').onclick = (e) => { e.stopPropagation(); item.clear(); };
         row.oncontextmenu = (e) => colourMenu(e, item);
         row.ondragover = (e) => e.preventDefault();
         row.ondrop = (e) => { e.preventDefault(); const hex = e.dataTransfer.getData("text/plain"); if (/^#[0-9a-f]{6}$/i.test(hex)) item.set(hex); };
-        swipeable(row, cycle);
         body.append(row);
+        if (wait) {
+          const box = document.createElement("div"); box.className = "part-pick";
+          const add = (label, list) => { if (!list.length) return; box.append(Object.assign(document.createElement("small"), { textContent: label })); const r = document.createElement("div");
+            list.forEach((c) => { const b = document.createElement("button"); b.type = "button"; b.style.background = c; b.title = `${Book.info(c).name} · ${c}`; b.onclick = () => setBucket(c); r.append(b); }); box.append(r); };
+          add("This palette", paletteColours());
+          add("Light colours", Book.catalogue().colours.filter((c) => rgb2hsl(c.hex)[2] > .8 && sat(c.hex) > 18).filter((c, i) => i % 6 === 0).slice(0, 18).map((c) => c.hex));
+          add("Favourites", [...new Set(S.likes.flatMap((p) => [p.roles.primary, p.roles.accent]))].slice(-9));
+          const own = document.createElement("label"); own.className = "mini-btn"; own.innerHTML = `Any colour <input type="color" value="${(shown || "#888888").toLowerCase()}">`;
+          own.querySelector("input").onchange = (e) => setBucket(e.target.value);
+          box.append(own, note("Or click a colour anywhere: All colours, the Colour Book, a palette…"));
+          body.append(box);
+        }
       });
     });
   }
@@ -319,36 +332,37 @@
     const el = $("stage").querySelector(".i-sample"), c = frozen(el);
     c.setAttribute("xmlns", "http://www.w3.org/2000/svg"); c.setAttribute("width", 1600); c.setAttribute("height", 1000);
     ["position", "width", "height"].forEach((k) => c.style.removeProperty(k));
+    const r = window.Dock.ratio(); if (r) { c.setAttribute("height", Math.round(1600 / r)); c.setAttribute("preserveAspectRatio", "xMidYMid slice"); }
     return new XMLSerializer().serializeToString(c);
   }
   function downloadPage() {
-    const group = (name, list) => { body.append(heading(name)); actions(list); };
+    const one = (label, run, off) => actions([[label, run, off]]);
+    const size = (w, h) => (w && h ? ` (${w} × ${h})` : "");
     if (inLab()) {
       const n = window.Lab.counts();
-      if (!n.all) return body.append(note("Import your code first. The download options for it will appear here."));
-      body.append(note("Your files with the new colours. Your real files stay unchanged."));
-      const kinds = [["html", "HTML"], ["css", "CSS"], ["js", "JS"]].filter(([k]) => n[k]);
-      group("Your files", [...kinds.map(([k, label]) => [`⤓ ${label}${n[k] > 1 ? ` (${n[k]} files, .zip)` : " file"}`, click(`[data-dlk="${k}"]`)]),
-        ...(n.all > 1 ? [["⤓ Full folder (.zip)", click("#lab-zip")]] : [])]);
-      if (n.html) group("Ready to open", [["⤓ This page as one HTML file", () => window.Lab.single()]]);
-      group("Colours", [["⤓ My colours (.css)", click("#lab-dl-colours")], ["⤓ My colours with names (.txt)", colourText]]);
+      if (!n.all) return body.append(note("Import your code first."));
+      if (n.css) one(`⤓ Download CSS file${n.css > 1 ? "s" : ""}`, click('[data-dlk="css"]'));
+      if (n.html) one(`⤓ Download HTML file${n.html > 1 ? "s" : ""}`, click('[data-dlk="html"]'));
+      one("⤓ Download full folder (.zip)", click("#lab-zip"));
       return;
     }
     if (S.page === "image") {
-      const canvas = $("stage").querySelector(".i-own canvas"), name = fileName(imageState.name, "image") + "-recoloured";
-      if (imageState.url) group("Your image", [["⤓ PNG (best quality)", () => saveShot(canvas, name + ".png", "image/png")], ["⤓ JPG (smaller file)", () => saveShot(canvas, name + ".jpg", "image/jpeg")], ["⤓ WebP (for websites)", () => saveShot(canvas, name + ".webp", "image/webp")]]);
-      else group("Sample picture", [["⤓ Sample as PNG", () => svgToPng(sampleSvg(), 1600, 1000, "sample-picture.png")], ["⤓ Sample as SVG", () => download("sample-picture.svg", sampleSvg(), "image/svg+xml")]]);
-    } else if (S.page === "video") {
-      const canvas = $("stage").querySelector(".v-own canvas"), name = fileName(videoState.name, "video");
-      if (videoState.url) group("Your video", [["⤓ Recoloured video (.webm)", click("#stage .v-save")], ["⤓ This frame as PNG", () => saveShot(canvas, name + "-frame.png", "image/png")], ["⤓ This frame as JPG", () => saveShot(canvas, name + "-frame.jpg", "image/jpeg")]]);
-      else body.append(note("Import your video to download it with the new colours."));
-    } else if (S.page === "logo") {
-      group("Your logo", [["⤓ Logo PNG", click('#stage [data-logodl="png"]')], ...(brand.own ? [] : [["⤓ Logo SVG (sharp at any size)", click('#stage [data-logodl="svg"]')]])]);
-      group("Brand sheet", [["⤓ Logo and cards as HTML", designHtml]]);
-    } else {
-      group("The design you built", [["⤓ Design as HTML", designHtml], ["⤓ Design as PNG picture", designPng]]);
+      const c = $("stage").querySelector(".i-own canvas");
+      if (imageState.url) return one(`⤓ Download image${size(c.width, c.height)}`, () => saveShot(c, fileName(imageState.name, "image") + "-recoloured.png", "image/png"));
+      const r = window.Dock.ratio(), w = 1600, h = r ? Math.round(w / r) : 1000;
+      return one(`⤓ Download image${size(w, h)}`, () => svgToPng(sampleSvg(), w, h, "sample-picture.png"));
     }
-    group("Colours", [["⤓ My colours with names (.txt)", colourText], ["⤓ Palette picture (PNG)", click('[data-dl="png"]')], ["⤓ Palette CSS", click('[data-dl="css"]')], ["⤓ Palette JSON", click('[data-dl="json"]')]]);
+    if (S.page === "video") {
+      if (!videoState.url) return body.append(note("Import your video first."));
+      const c = $("stage").querySelector(".v-own canvas");
+      return one(`⤓ Download video${size(c.width, c.height)}`, click("#stage .v-save"));
+    }
+    if (S.page === "logo") {
+      const img = $("stage").querySelector(".br-logo img");
+      return one(`⤓ Download logo${brand.own ? size(img?.naturalWidth, img?.naturalHeight) : size(1040, 540)}`, click('#stage [data-logodl="png"]'));
+    }
+    const el = $("stage").firstElementChild;
+    one(`⤓ Download design${size(el.offsetWidth * 2, el.offsetHeight * 2)}`, designPng);
   }
   function colourList(list, empty) {
     if (!list.length) return body.append(note(empty));
@@ -539,7 +553,11 @@
     probes: () => Object.values(FEATURES).flat().map((f) => [f[0], need(f).replace(/:hover|:focus|::[\w-]+/g, "")]).filter(([, sel]) => sel),
     found() { if (open === "paint") render(); },
     // The bucket was filled or emptied.
-    bucket() { if (open === "paint") queueMicrotask(render); },
+    // A colour was picked: if a part's bucket is waiting, fill only that part.
+    bucket() {
+      if (armed && picked && S.bucket) { const it = findItem(picked); armed = false; if (it) { it.set(S.bucket); toast(`${picked}: ${Book.info(S.bucket).name} ${S.bucket}`); } }
+      if (open === "paint") queueMicrotask(render);
+    },
     // Keep the drawer in step with the page and the palette.
     refresh() { paintSheet(); markSizes(); fitSize(); if (open) queueMicrotask(render); },
     fit: () => fitSize(),
