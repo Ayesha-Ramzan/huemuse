@@ -6,7 +6,12 @@
   const kindOf = (n) => /\.html?$/i.test(n) ? "html" : /\.css$/i.test(n) ? "css" : /\.m?js$/i.test(n) ? "js" : null;
   const fresh = () => ({ files: [], page: "", map: {}, over: [] });
   const saved = store.get("pl3-lab", null);
-  const L = Object.assign(fresh(), saved?.files ? saved : {});
+  const L = Object.assign(fresh(), Array.isArray(saved?.files) ? saved : {});
+  // Drop anything damaged in the saved copy.
+  L.files = L.files.filter((f) => f && typeof f.name === "string" && typeof f.text === "string");
+  L.over = (Array.isArray(L.over) ? L.over : []).filter((o) => o && typeof o.sel === "string" && typeof o.prop === "string" && isHex(o.color));
+  L.map = Object.fromEntries(Object.entries(L.map && typeof L.map === "object" ? L.map : {}).filter(([, c]) => isHex(c)));
+  if (typeof L.page !== "string") L.page = "";
   // Files saved by the earlier one-page version.
   if (saved?.src) L.files = KINDS.filter((k) => saved.src[k]).map((k) => ({ name: saved.names?.[k] || DEF[k], text: saved.src[k] }));
   const history = [];
@@ -363,7 +368,12 @@
 
   // ---------- UI ----------
   let frame = $("lab-frame");
-  const save = () => store.set("pl3-lab", L); // if it is too large to remember, it still works until reload
+  // Too large for the browser to remember: it still works, but say so once instead of losing it silently.
+  let warned = false;
+  const save = () => {
+    if (store.set("pl3-lab", L)) { warned = false; return; }
+    if (!warned) { warned = true; setTimeout(() => toast("These files are too large to remember after a reload. Download your work before closing.", 5000), 1700); }
+  };
   function remember() { history.push(JSON.stringify({ map: L.map, over: L.over })); if (history.length > 60) history.shift(); }
   function refresh() { save(); renderBar(); renderPreview(); renderColourList(); renderEditor(); syncPaintUi(); }
   function renderBar() {

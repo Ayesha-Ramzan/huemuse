@@ -810,3 +810,30 @@ body[data-page="home"] main { padding:16px 18px 32px; }
 .combo-row button { position:relative; cursor:pointer; }
 .combo-row .one-colour { position:absolute; right:3px; bottom:3px; width:20px; height:20px; border-radius:6px; background:rgba(255,255,255,.92); box-shadow:0 1px 4px rgba(0,0,0,.25); font-size:11px; line-height:20px; text-align:center; opacity:0; transition:opacity .12s; }
 .combo-row button:hover .one-colour, .combo-row button:focus-visible .one-colour { opacity:1; }
+
+/* ---------- Speed: the long Colour Book is only laid out where it scrolls into view ---------- */
+.bk-card { content-visibility:auto; contain-intrinsic-size:auto 96px; }
+
+/* ---------- Tablet and phone fixes ---------- */
+@media (max-width:860px) {
+  #stage .pv.web { grid-template-columns:1fr; grid-template-rows:auto 1fr; }
+  #stage .pv.web .w-side { flex-direction:row; flex-wrap:wrap; align-content:flex-start; align-items:center; }
+  #stage .pv.web .w-side b { flex:0 0 100%; }
+  .rail { scrollbar-width:none; overflow-y:hidden; }
+  .rail::-webkit-scrollbar { display:none; }
+  .dock { padding-right:64px !important; scrollbar-width:thin; }
+}
+@media (max-width:620px) {
+  #lab-wrap #lab-empty.over-sample { width:calc(100% - 16px) !important; }
+  #lab-empty.over-sample > div { flex-wrap:wrap; justify-content:center; white-space:normal; }
+  #lab-wrap #lab-empty.over-sample .mid-row { flex-wrap:wrap !important; justify-content:center; }
+  .rcolors { top:auto; bottom:auto; right:8px; top:6px; transform-origin:top right; transform:scale(.85); }
+  .rc-pop { right:8px; width:min(280px, calc(100% - 16px)); }
+  #stage .i-empty > * { max-width:90%; text-align:center; }
+}
+@media (max-width:620px) {
+  #stage .i-empty, #stage .i-empty * { max-width:100%; white-space:normal !important; text-align:center; }
+  body[data-page="lab"] .rcolors { position:fixed; top:auto; right:auto; left:8px; bottom:68px; transform:none; z-index:30; }
+  body[data-page="lab"] .rc-pop { position:fixed; top:auto; right:auto; left:8px; bottom:122px; z-index:31; max-height:60vh; overflow:auto; }
+}
+@media (max-width:620px) { #stage .i-empty .btn, #stage .i-empty .mid-import { white-space:nowrap !important; } }

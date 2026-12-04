@@ -4,7 +4,7 @@
   const NAMES = [["brightness", "Brightness"], ["contrast", "Contrast"], ["saturation", "Saturation"], ["vignette", "Vignette"]];
   const zero = () => ({ brightness: 0, contrast: 0, saturation: 0, vignette: 0 });
   let v = zero();
-  try { Object.assign(v, JSON.parse(localStorage.getItem("pl3-adjust")) || {}); } catch {}
+  try { const saved = JSON.parse(localStorage.getItem("pl3-adjust")); Object.keys(v).forEach((k) => { const n = Number(saved?.[k]); if (Number.isFinite(n)) v[k] = Math.max(-100, Math.min(100, n)); }); } catch {}
   const sheet = document.head.appendChild(document.createElement("style"));
   // Numbers ready for CSS filters and for the video / picture painter.
   const values = () => ({ brightness: 1 + v.brightness / 200, contrast: 1 + v.contrast / 200, saturation: 1 + v.saturation / 100, vignette: v.vignette / 100 * .85 });

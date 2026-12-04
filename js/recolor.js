@@ -347,14 +347,16 @@ function setupVideo(root) {
   vid.onloadedmetadata = () => { window.Dock?.fit(); vid.currentTime = videoState.time || 0; };
   vid.onloadeddata = () => { ready = true; if (!videoState.paused) vid.play().catch(() => {}); label(); };
   vid.onplay = vid.onpause = label;
-  vid.onerror = () => toast("This browser cannot play that video format. Try MP4 or WebM.");
-  vid.src = videoState.url;
+  const clip = videoState.url;
+  const drop = () => { recorder?.cancel(); URL.revokeObjectURL(videoState.url); Object.assign(videoState, { url: null, colours: null, time: 0, past: null, selected: null }); renderStage(); };
+  vid.onerror = () => { if (videoState.url !== clip) return; drop(); toast("This browser cannot play that video format. Try MP4 or WebM.", 3000); };
+  vid.src = clip;
   seek.oninput = () => { if (vid.duration) vid.currentTime = seek.value / 1000 * vid.duration; };
   let attached = false;
   (function frame() {
     if (canvas.isConnected) attached = true;
     else if (attached) { vid.pause(); recorder?.cancel(); draw.free(); return; }
-    if (ready && vid.videoWidth && vid.readyState >= 2) {
+    if (ready && vid.videoWidth && vid.readyState >= 2 && (recorder || canvas.offsetParent)) {
       const list = videoState.colours || [];
       draw.draw(vid, vid.videoWidth, vid.videoHeight, list, videoState.original && !recorder, { sel: recorder ? -1 : list.indexOf(videoState.selected), hasSel: !recorder && !!videoState.selected });
       if (!recorder && performance.now() - lastDots > 900 && list.length) { lastDots = performance.now(); videoDots(vid, list); dots(); }
@@ -391,22 +393,27 @@ function setupVideo(root) {
     vid.currentTime = 0.001;
     toast("Recording the new video. Keep this tab open until it finishes.");
   };
-  remove.onclick = () => { recorder?.cancel(); URL.revokeObjectURL(videoState.url); Object.assign(videoState, { url: null, colours: null, time: 0, past: null }); renderStage(); };
+  remove.onclick = drop;
 }
 
 // ---------- Image page ----------
+// Browsers allow only a few graphics contexts, so the previous picture's one is released first.
+let imagePainter = null, imageCache = null;
 function setupImage(root) {
+  imagePainter?.free(); imagePainter = null;
   const box = root.querySelector(".shotter"); if (!box) return;
   const q = (s) => box.querySelector(s);
   const own = q(".i-own"), canvas = own.querySelector("canvas"), list = q(".swap"), has = !!imageState.url;
   own.hidden = !has; list.hidden = !has; q(".i-empty").hidden = has; q(".i-sample").style.display = has ? "none" : "";
   box.querySelectorAll(".i-save, .i-remove").forEach((x) => { x.hidden = !has; });
   q(".i-file").onchange = (e) => { if (e.target.files[0]) { setPicture(e.target.files[0]); renderStage(); } };
-  q(".i-remove").onclick = () => { URL.revokeObjectURL(imageState.url); Object.assign(imageState, { url: null, colours: null, past: null }); renderStage(); };
+  const drop = () => { URL.revokeObjectURL(imageState.url); imageCache = null; Object.assign(imageState, { url: null, colours: null, past: null, selected: null }); renderStage(); };
+  q(".i-remove").onclick = drop;
   if (!has) return;
   const draw = painter(canvas);
   if (!draw) { list.hidden = true; return toast("This browser cannot recolour pictures (WebGL is off)."); }
-  const img = new Image();
+  imagePainter = draw;
+  const url = imageState.url, img = new Image();
   const size = () => [img.naturalWidth || 1200, img.naturalHeight || 800];
   let source = img;
   let seg = null;
@@ -414,7 +421,14 @@ function setupImage(root) {
   const panel = colourPanel(list, imageState, "image", redraw);
   window.activeMedia.redraw = redraw;
   const dots = dotLayer(own, canvas, imageState, panel);
+  const ready = () => {
+    panel.render(); redraw(); window.Dock?.fit(); dots();
+    canvas.onclick = (e) => { const k = partAt(e, canvas, seg); if (k >= 0) window.Dock?.pick(imageState.colours[k]); };
+    canvas.ondragover = (e) => e.preventDefault();
+    canvas.ondrop = (e) => { const hex = e.dataTransfer.getData("text/plain"), k = partAt(e, canvas, seg); if (k < 0 || !isHex(hex)) return; e.preventDefault(); e.stopPropagation(); panel.replace(imageState.colours[k], hex); };
+  };
   img.onload = () => {
+    if (!box.isConnected || imageState.url !== url) return; // a newer picture or page replaced this one
     const [w, h] = size(), k = Math.min(1, 2400 / Math.max(w, h));
     source = document.createElement("canvas"); source.width = Math.round(w * k); source.height = Math.round(h * k); source.getContext("2d").drawImage(img, 0, 0, source.width, source.height);
     const bins = new Map(); countColours(bins, source, source.width, source.height);
@@ -423,13 +437,12 @@ function setupImage(root) {
     const old = imageState.colours; imageState.colours = seg.list;
     if (old?.length === seg.list.length) old.forEach((x, i) => { seg.list[i].to = x.to; });
     imageState.selected = null;
-    panel.render(); redraw(); window.Dock?.fit(); dots();
-    canvas.onclick = (e) => { const k = partAt(e, canvas, seg); if (k >= 0) window.Dock?.pick(imageState.colours[k]); };
-    canvas.ondragover = (e) => e.preventDefault();
-    canvas.ondrop = (e) => { const hex = e.dataTransfer.getData("text/plain"), k = partAt(e, canvas, seg); if (k < 0 || !/^#[0-9a-f]{6}$/i.test(hex)) return; e.preventDefault(); e.stopPropagation(); panel.replace(imageState.colours[k], hex); };
+    imageCache = { url, source, seg };
+    ready();
   };
-  img.onerror = () => toast("This browser cannot show that picture.");
-  img.src = imageState.url;
+  img.onerror = () => { if (imageState.url !== url) return; drop(); toast("This browser cannot show that picture."); };
+  if (imageCache?.url === url && imageState.colours === imageCache.seg.list) { ({ source, seg } = imageCache); img.src = url; img.onload = null; img.onerror = null; queueMicrotask(() => img.decode().catch(() => {}).then(() => { if (box.isConnected) ready(); })); }
+  else img.src = url;
   panel.render();
   q(".i-save").onclick = () => { redraw(true); canvas.toBlob((b) => b && download(slug(imageState.name.replace(/\.[^.]+$/, "")) + "-recoloured.png", b)); };
 }

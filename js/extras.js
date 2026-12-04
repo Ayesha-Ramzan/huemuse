@@ -75,7 +75,11 @@ function setPicture(f) {
 }
 
 // ---------- Brand logo ----------
-const brand = (() => { try { return JSON.parse(localStorage.getItem("pl3-brand")) || {}; } catch { return {}; } })();
+const brand = (() => { try { const v = JSON.parse(localStorage.getItem("pl3-brand")); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; } })(); // loads before app.js, so no store helper here
+if (!["crest", "gem", "orbit"].includes(brand.style)) delete brand.style;
+["name", "tag", "ownName"].forEach((k) => { if (typeof brand[k] !== "string") delete brand[k]; });
+if (brand.own && !String(brand.own).startsWith("data:image/")) delete brand.own;
+if (brand.own) brand.ownName ??= "logo";
 brand.style ||= "crest"; brand.name ??= "Maison Aurelle"; brand.tag ??= "Fine goods · Est. 2026";
 const saveBrand = () => { try { localStorage.setItem("pl3-brand", JSON.stringify(brand)); } catch { toast("This logo is too large to remember after a reload."); } };
 // Your logo is scaled down and kept as a PNG, so transparency stays.

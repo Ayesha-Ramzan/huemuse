@@ -4,11 +4,32 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  // Saved data can be old or damaged: anything that is not the same kind of value as the default is ignored.
+  get(k, d) {
+    try {
+      const v = JSON.parse(localStorage.getItem(k));
+      if (v === null) return d;
+      return d !== null && (typeof v !== typeof d || Array.isArray(v) !== Array.isArray(d)) ? d : v;
+    } catch { return d; }
+  },
+  // Returns false when the browser could not keep the value (storage full or blocked).
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 };
+const isHex = (h) => typeof h === "string" && /^#[0-9a-f]{6}$/i.test(h);
 const MOODS = ["clean", "calm", "bold", "warm", "cool", "playful", "luxury", "natural", "techy"];
 const ROLE_NAMES = { bg: "Background", surface: "Surface", text: "Text", primary: "Primary", accent: "Accent" };
+// A saved palette, repaired where possible; null when it cannot be used.
+function cleanPal(p) {
+  if (!p || typeof p.key !== "string" || !p.roles || !Object.keys(ROLE_NAMES).every((k) => isHex(p.roles[k]))) return null;
+  const colors = Array.isArray(p.colors) ? p.colors.filter(isHex) : [];
+  const out = { ...p, name: String(p.name ?? "Palette"), use: String(p.use ?? ""), section: String(p.section ?? "Imported"), why: String(p.why ?? ""),
+    mode: p.mode === "dark" ? "dark" : "light", moods: Array.isArray(p.moods) ? p.moods : [], colors: colors.length ? colors : Object.values(p.roles) };
+  if (out.swaps && !(Array.isArray(out.swaps) && out.swaps.every(Array.isArray))) delete out.swaps;
+  return out;
+}
+const savedPals = (k) => store.get(k, []).map(cleanPal).filter(Boolean);
+const savedOneOf = (k, list, d) => { const v = store.get(k, d); return list.includes(v) ? v : d; };
+const DESIGNS = ["website", "landing", "mobile", "thumbnail"];
 const lines = (raw) => (raw || "").trim().split("\n").map((l) => l.trim()).filter(Boolean);
 const hexes = (s) => s.trim().split(/\s+/).map((h) => "#" + h.replace("#", "").toUpperCase());
 
@@ -83,11 +104,11 @@ window.paletteCheck.filter((r) => !r.ok).forEach((r) => console.warn("Palette fa
 
 // ================= State =================
 const S = {
-  tab: "all", shade: store.get("pl3-shade", "either"), page: "home", design: store.get("pl3-design", "website"), view: store.get("pl3-design", "website"), cur: null, ctx: ALL, compare: false, fmt: "css",
+  tab: "all", shade: savedOneOf("pl3-shade", ["light", "dark", "either"], "either"), page: "home", design: savedOneOf("pl3-design", DESIGNS, "website"), view: savedOneOf("pl3-design", DESIGNS, "website"), cur: null, ctx: ALL, compare: false, fmt: "css",
   lib: { filter: "all", q: "" }, all: { filter: "all", q: "" }, col: { filter: "all", q: "" },
   bucket: null, mode: "fill",
-  likes: store.get("pl3-likes", []), skips: new Set(store.get("pl3-skips", [])), pins: store.get("pl3-pins", []), winner: store.get("pl3-winner", null),
-  hue: Number(store.get("pl3-hue", 330)) || 0, make: store.get("pl3-make", { base: "#3B82F6", dark: false }), variantsFor: null, variants: []
+  likes: savedPals("pl3-likes"), skips: new Set(store.get("pl3-skips", []).filter((x) => typeof x === "string")), pins: savedPals("pl3-pins"), winner: cleanPal(store.get("pl3-winner", null)),
+  hue: Number(store.get("pl3-hue", 330)) || 0, make: ((m) => (isHex(m.base) ? m : { base: "#3B82F6", dark: false }))(store.get("pl3-make", { base: "#3B82F6", dark: false })), variantsFor: null, variants: []
 };
 const saveLists = () => { store.set("pl3-likes", S.likes); store.set("pl3-skips", [...S.skips]); store.set("pl3-pins", S.pins); store.set("pl3-winner", S.winner); };
 const isLiked = (p) => S.likes.some((x) => x.key === p.key);
@@ -109,7 +130,7 @@ function copy(text, msg) {
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
   function fallback() { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); try { document.execCommand("copy"); } catch {} t.remove(); done(); }
 }
-function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 1500); }
+function toast(msg, ms = 1500) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), ms); }
 
 function barColours(p) {
   if (p.section === "Explore") return p.colors.map((c) => [c, 1]);
@@ -300,6 +321,7 @@ function emptyBucket() {
   syncPaintUi(); window.Lab?.bucketChanged(); window.Tray?.mark();
 }
 function setBucket(hex) {
+  if (!isHex(hex)) return;
   S.bucket = hex.toUpperCase();
   $("bswatch").style.background = S.bucket; $("bswatch").classList.add("full");
   $("custom-color").value = S.bucket.toLowerCase();
@@ -647,7 +669,8 @@ stage.addEventListener("drop", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, select, textarea")) return;
+  // Only on the design preview: elsewhere an arrow key would silently recolour your own page or file.
+  if (S.page !== "preview" || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, select, textarea, [contenteditable]")) return;
   const k = e.key.toLowerCase();
   if (k === "l") toggleLike(); else if (k === "s") skip(); else if (k === "m") $("more").click();
   else if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); else return;
@@ -789,7 +812,6 @@ setNav(navClosed);
 
 // ================= Pages =================
 const PAGES = ["home", "book", "preview", "image", "video", "logo", "lab"];
-const DESIGNS = ["website", "landing", "mobile", "thumbnail"];
 const STAGE_TEXT = { preview: ["Preview & paint", "See the palette on a real design"], image: ["Image", "Replace the colours inside your picture"], video: ["Video", "Replace the colours inside your video"], logo: ["Brand & logo", "Change the name and style, paint it, download it"] };
 function setPage(page) {
   if (page === "palettes") page = "preview"; // old bookmarks
@@ -828,5 +850,5 @@ addEventListener("hashchange", () => { const page = location.hash.slice(1); if (
 
 // ================= Start =================
 const saved = store.get("pl3-cur", null);
-S.cur = (saved && saved.roles && (ALL.find((p) => p.key === saved.key) || saved)) || ALL[0];
+S.cur = (cleanPal(saved) && (ALL.find((p) => p.key === saved.key) || cleanPal(saved))) || ALL[0];
 updatePickCount(); renderSide(); renderMain(); setPage(location.hash.slice(1) || "home");

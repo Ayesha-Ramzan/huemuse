@@ -15,7 +15,12 @@ Periwinkle A5B4FC|Iris 5B55C0|Indigo 3730A3|Violet 7C3AED|Amethyst 6B3FA0|Grape 
     .split(/[|\n]/).map((s) => { const i = s.lastIndexOf(" "); return [s.slice(0, i).trim(), "#" + s.slice(i + 1)]; });
   // "Redmean" distance: close to how different two colours look.
   const dist = (a, b) => { const x = rgb(a), y = rgb(b), m = (x[0] + y[0]) / 2, [r, g, bl] = x.map((v, i) => v - y[i]); return (2 + m / 256) * r * r + 4 * g * g + (2 + (255 - m) / 256) * bl * bl; };
-  const nearest = (hex) => NAMES.reduce((best, n) => { const d = dist(hex, n[1]); return d < best[1] ? [n[0], d] : best; }, ["", Infinity])[0];
+  const found = new Map();
+  const nearest = (hex) => {
+    let name = found.get(hex);
+    if (name === undefined) { name = NAMES.reduce((best, n) => { const d = dist(hex, n[1]); return d < best[1] ? [n[0], d] : best; }, ["", Infinity])[0]; if (found.size > 4000) found.clear(); found.set(hex, name); }
+    return name;
+  };
 
   let cat = null;
   function catalogue() {
@@ -68,7 +73,7 @@ Periwinkle A5B4FC|Iris 5B55C0|Indigo 3730A3|Violet 7C3AED|Amethyst 6B3FA0|Grape 
         shown += list.length; const wrap = section(s, list.length, "bk-pals");
         list.forEach(({ p, no }) => {
           const card = document.createElement("article"); card.className = "bk-pal";
-          card.innerHTML = `<header><span><code>${no}</code><b>${esc(p.name)}</b><small>${esc(p.use)} · ${p.mode}</small></span><span><button class="mini-btn" data-a="copy">Copy</button> <button class="mini-btn" data-a="open">Open</button></span></header><div class="bk-row"></div>`;
+          card.innerHTML = `<header><span><code>${no}</code><b>${esc(p.name)}</b><small>${esc(p.use)} · ${esc(p.mode)}</small></span><span><button class="mini-btn" data-a="copy">Copy</button> <button class="mini-btn" data-a="open">Open</button></span></header><div class="bk-row"></div>`;
           coloursOf(p).forEach((h) => card.lastElementChild.append(chip(info(h), true)));
           card.querySelector('[data-a="copy"]').onclick = () => copy(coloursOf(p).map((h) => `${info(h).name} ${h}`).join("\n"), `${p.name} copied`);
           card.querySelector('[data-a="open"]').onclick = () => { show(p, ALL); go("preview"); };

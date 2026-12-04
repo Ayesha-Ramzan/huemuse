@@ -114,7 +114,7 @@
     ["current", "●", "Current colours"], ["swipe", "⇆", "Swipe"], ["fav", "♥", "Favourite"], ["more", "⋯", "More"]];
   TOOLS.forEach(([id, icon, label]) => {
     const b = document.createElement("button"); b.type = "button"; b.dataset.tool = id; b.innerHTML = `<i>${icon}</i><span>${label}</span>`;
-    b.onclick = () => { if (id === "bucket") return pickUp(); if (id === "fav") keepCurrent(); if (id === "swipe") { if (open !== "swipe") show_("swipe"); return move(1); } show_(id === "fav" ? "fav" : open === id ? "" : id); };
+    b.onclick = () => { if (id === "fav") keepCurrent(); if (id === "swipe") { if (open !== "swipe") show_("swipe"); return move(1); } show_(id === "fav" ? "fav" : open === id ? "" : id); };
     dock.append(b);
   });
   // One Size button: screens (desktop, tablet, mobile) and shapes (original, landscape, portrait, square) on every page.
@@ -184,12 +184,6 @@
   arrows.children[0].onclick = () => turn(-1); arrows.children[1].onclick = () => turn(1);
   dock.append(arrows);
   function turn(d) { step(d); if (inLab()) window.Lab.usePalette(); render(); }
-
-  // Bucket: pick a colour up from anywhere on the screen, or drag the bucket and drop it on a part.
-  async function pickUp() {
-    if (!window.EyeDropper) { $("custom-color").click(); return toast("Screen picking is not available here. Choose a colour instead."); }
-    try { const r = await new EyeDropper().open(); setBucket(r.sRGBHex); toast("Colour picked up. Now click where you want to drop it."); } catch {}
-  }
 
   // ---------- Right-click colour menu ----------
   const menu = document.createElement("div"); menu.className = "colour-menu"; menu.hidden = true; document.body.append(menu);
@@ -290,6 +284,7 @@
         const row = document.createElement("div"); row.className = "feat" + (item.changed ? " on" : "") + (sel ? " picked" : "") + (wait ? " armed" : ""); row.tabIndex = 0;
         row.innerHTML = `<i ${shown ? `style="background:${shown}"` : ""}></i><span><b>${esc(item.name)}</b><small>${wait ? "Now click any colour…" : shown ? `${esc(Book.info(shown).name)} · ${Book.info(shown).no || "custom"} · ${shown}` : "follows the palette"}</small></span>
           <button type="button" class="part-bucket" aria-pressed="${wait}" title="Fill this part: press, then click a colour">🪣</button><button type="button" data-a="x" aria-label="Remove colour" ${item.changed ? "" : "disabled"}>✕</button>`;
+        row.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === row) { e.preventDefault(); row.click(); } };
         row.onclick = () => { if (picked !== item.name) armed = false; picked = item.name; item.focus?.(true); render(); };
         row.querySelector(".part-bucket").onclick = (e) => { e.stopPropagation(); armed = !(sel && armed); picked = item.name; item.focus?.(armed); render(); };
         row.querySelector('[data-a="x"]').onclick = (e) => { e.stopPropagation(); item.clear(); };
