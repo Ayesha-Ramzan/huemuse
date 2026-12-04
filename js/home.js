@@ -35,37 +35,38 @@
     box.prepend(svg);
   }
   function render() {
-    const p = S.cur, list = featured();
+    const p = S.cur, list = featured(), roles = Object.entries(ROLE_NAMES);
     view.innerHTML = `<div class="home">
       <section class="home-hero">
         <div class="home-copy">
-          <small>PALETTE LAB</small>
-          <h2>Find colours<br>you <em>love</em></h2>
-          <p>Choose a palette, try it on a real design, your picture, video or code, then take it with you.</p>
-          <div class="home-cta"><button class="home-btn solid" type="button" data-to="preview">Start choosing colours →</button><button class="home-btn" type="button" data-to="book">Open the Colour Book</button></div>
-          <dl><div><dt>${Book.catalogue().colours.length}</dt><dd>colours</dd></div><div><dt>${ALL.length}</dt><dd>palettes</dd></div><div><dt>${ALL.filter((x) => x.section === "Luxury").length}</dt><dd>light luxury</dd></div></dl>
+          <small>Palette Lab</small>
+          <h2>Find colours you love,<br>and see them at work.</h2>
+          <p>Choose a palette and try it on a real design, your picture, video, logo or code. Then copy or download it.</p>
+          <div class="home-cta"><button class="home-btn solid" type="button" data-to="preview">Start choosing colours</button><button class="home-btn" type="button" data-to="book">Colour Book</button></div>
+          <dl><div><dt>${Book.catalogue().colours.length}</dt><dd>Colours</dd></div><div><dt>${ALL.length}</dt><dd>Palettes</dd></div><div><dt>${ALL.filter((x) => x.section === "Luxury").length}</dt><dd>Light luxury</dd></div></dl>
         </div>
-        <div class="home-art"><div class="home-tag"><b>${esc(p.name)}</b><span>${Object.values(p.roles).map((c) => `<i style="background:${c}" title="${c}"></i>`).join("")}</span></div></div>
+        <figure class="home-spec">
+          <figcaption><b>${esc(p.name)}</b><span>${Book.paletteNo(p) || ""}</span></figcaption>
+          <div class="spec-cols">${roles.map(([k, label]) => { const c = Book.info(p.roles[k]); return `<button type="button" class="spec" style="--c:${c.hex};color:${onColor(c.hex)}" data-hex="${c.hex}" title="Copy ${c.hex}"><small>${label}</small><b>${esc(c.name)}</b><span>${c.hex}</span></button>`; }).join("")}</div>
+        </figure>
       </section>
-      <div class="home-label"><h3>Featured palettes</h3><small>Click one to dress the whole page in it</small></div>
+      <div class="home-label"><h3>Featured palettes</h3><small>Pick one to preview it above</small></div>
       <div class="home-pals"></div>
-      <div class="home-label"><h3>Studios</h3><small>Where do you want to try your colours?</small></div>
+      <div class="home-label"><h3>Studios</h3><small>Choose where to try your colours</small></div>
       <div class="home-studios"></div>
     </div>`;
-    const hero = view.querySelector(".home-art"); setVars(hero, p.roles); art(hero);
-    setVars(view.querySelector(".home"), p.roles);
+    view.querySelectorAll(".spec").forEach((b) => { b.onclick = () => { setBucket(b.dataset.hex); copy(b.dataset.hex, `${b.dataset.hex} copied`); }; });
     const pals = view.querySelector(".home-pals");
     list.forEach((q) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "home-pal"; b.setAttribute("aria-pressed", q.key === p.key);
-      b.innerHTML = `<span>${barColours(q).map(([c, f]) => `<i style="background:${c};flex:${f}"></i>`).join("")}</span><b>${esc(q.name)}</b><small>${Book.paletteNo(q) || ""}</small>`;
+      b.innerHTML = `<span>${Object.values(q.roles).map((c) => `<i style="background:${c}"></i>`).join("")}</span><b>${esc(q.name)}</b><small>${Book.paletteNo(q) || ""}</small>`;
       b.onclick = () => { const y = document.querySelector("main").scrollTop; show(q, list); render(); document.querySelector("main").scrollTop = y; };
       pals.append(b);
     });
     const grid = view.querySelector(".home-studios");
-    STUDIOS.forEach(([id, name, text], i) => {
+    STUDIOS.forEach(([id, name, text]) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "studio"; b.dataset.to = id;
-      b.innerHTML = `<div class="studio-art">${MINIS[id]}</div><div class="studio-text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id]}"/></svg><b>${name}</b><span>${text}</span><em>Open →</em></div>`;
-      setVars(b.querySelector(".studio-art"), list[(i + 1) % list.length].roles);
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id]}"/></svg><span><b>${name}</b><small>${text}</small></span><i aria-hidden="true">→</i>`;
       grid.append(b);
     });
     view.querySelectorAll("[data-to]").forEach((b) => { b.onclick = () => go(b.dataset.to); });
