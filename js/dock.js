@@ -110,7 +110,7 @@
   document.body.append(drawer, dock);
   const body = drawer.querySelector(".drawer-body"), title = drawer.querySelector("h3");
   let open = "";
-  const TOOLS = [["size", "⛶", "Size"], ["paint", "🖌", "Paint part"], ["font", "Aa", "Font"], ["import", "⤒", "Import"], ["download", "⤓", "Download"], ["original", "◐", "Original colours"],
+  const TOOLS = [["size", "⛶", "Size"], ["paint", "🖌", "Paint part"], ["import", "⤒", "Import"], ["download", "⤓", "Download"], ["original", "◐", "Original colours"],
     ["current", "●", "Current colours"], ["swipe", "⇆", "Swipe"], ["fav", "♥", "Favourite"], ["more", "⋯", "More"]];
   TOOLS.forEach(([id, icon, label]) => {
     const b = document.createElement("button"); b.type = "button"; b.dataset.tool = id; b.innerHTML = `<i>${icon}</i><span>${label}</span>`;
@@ -573,13 +573,7 @@
       S.variants.forEach((v) => { const b = palCard(v); b.onclick = () => { show(v); if (inLab()) window.Lab.usePalette(); render(); }; body.append(b); });
     }
   }
-  const fontPage = () => {
-    if (S.page === "image" || S.page === "video") body.append(note(`Fonts go on your designs, logo and My Page. They do not change text inside a ${S.page === "image" ? "picture" : "video"} file.`));
-    const now = window.Fonts.chosen();
-    actions([[now ? `Remove font (${now.id})` : "No font added yet", () => window.Fonts.apply(null), !now], ["All fonts and import…", () => go("fonts")]]);
-    body.append(window.Fonts.toolList());
-  };
-  const PAGES_ = { font: ["Font", fontPage], paint: ["Paint part", paintPage], import: ["Import", importPage], download: ["Download", downloadPage], original: ["Original colours", originalPage], current: ["Current colours", currentPage], swipe: ["Swipe", swipePage], fav: ["Favourites", favPage], size: ["Size", sizePage], more: ["More", morePage] };
+  const PAGES_ = { paint: ["Paint part", paintPage], import: ["Import", importPage], download: ["Download", downloadPage], original: ["Original colours", originalPage], current: ["Current colours", currentPage], swipe: ["Swipe", swipePage], fav: ["Favourites", favPage], size: ["Size", sizePage], more: ["More", morePage] };
   function render() {
     if (!open) return;
     const at = body.scrollTop, x = body.querySelector(".pal-strip")?.scrollLeft;

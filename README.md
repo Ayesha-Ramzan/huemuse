@@ -9,7 +9,7 @@ Plain HTML, CSS and JavaScript with no build step. Open `index.html` in a browse
 - **Preview**: website, landing page, mobile app and thumbnail designs, in web, tablet and mobile sizes
 - **Image / Video**: finds the colours inside your file and replaces them one by one, with landscape, portrait and square crops
 - **Logo**: sample brand logos, or import your own
-- **Fonts**: a list of logo fonts shown in their own style; click one to add or replace it on the designs, logo and My Page (Google Fonts need internet; your own font files work too)
+- **Font** button in the side panel: logo fonts in a list, each shown in its own style; click one to add or replace it on the designs, logo and My Page (Google Fonts need internet; your own font files work too)
 - **My Page**: practise colours on a copy of your own HTML, CSS and JS, then download it
 - **Colour Book**: every colour and palette with a name and number
 

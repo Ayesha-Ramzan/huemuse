@@ -837,19 +837,8 @@ body[data-page="home"] main { padding:16px 18px 32px; }
 }
 @media (max-width:620px) { #stage .i-empty .btn, #stage .i-empty .mid-import { white-space:nowrap !important; } }
 
-/* ---------- Fonts page ---------- */
-body[data-page="fonts"], html body.nav-closed[data-page="fonts"] { grid-template-columns:86px minmax(0,1fr); }
-body[data-page="fonts"] aside, body[data-page="fonts"] .side-grip, body[data-page="fonts"] .side-toggle, body[data-page="fonts"] .dock, body[data-page="fonts"] .drawer { display:none; }
-html body.nav-closed[data-page="fonts"] { grid-template-columns:minmax(0,1fr); }
-body[data-page="fonts"] main { padding:20px 24px 48px; }
-#view-fonts { display:grid; gap:16px; }
-#view-fonts[hidden] { display:none; }
-.font-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0; }
-.font-text { flex:1 1 240px; min-width:0; padding:10px 14px; border:1px solid var(--ui-line); border-radius:12px; font:inherit; }
-.font-bar input[type="range"] { width:140px; }
-.font-bar .btn { cursor:pointer; }
+/* ---------- Font list in the side panel ---------- */
 .font-chips { display:flex; flex-wrap:wrap; gap:6px; }
-.font-split { display:grid; grid-template-columns:minmax(0,440px) minmax(0,1fr); gap:16px; align-items:start; }
 .font-list { display:flex; flex-direction:column; gap:6px; }
 .font-group { margin:12px 0 2px; font:700 11px/1.3 system-ui,sans-serif; letter-spacing:.09em; text-transform:uppercase; opacity:.6; }
 .font-group:first-child { margin-top:0; }
@@ -863,19 +852,11 @@ body[data-page="fonts"] main { padding:20px 24px 48px; }
 .font-row.on .font-pick em { visibility:visible; }
 .font-tools { display:flex; align-items:center; gap:4px; padding-right:8px; }
 .font-tool { display:grid; place-items:center; min-width:30px; height:30px; padding:0 7px; border:1px solid var(--ui-line); border-radius:8px; background:#fff; color:inherit; font:600 11.5px system-ui,sans-serif; cursor:pointer; text-decoration:none; }
-.font-side { position:sticky; top:0; display:flex; flex-direction:column; gap:10px; }
-#font-preview { border-radius:16px; padding:34px 24px; background:var(--f-bg); color:var(--f-ink); text-align:center; display:grid; gap:18px; }
-.fp-big { margin:0; font-size:var(--f-size); line-height:1.15; color:var(--f-main); overflow-wrap:anywhere; }
-.fp-text p { margin:0 auto 14px; max-width:46ch; font-size:17px; line-height:1.6; }
-.fp-btn { display:inline-block; padding:10px 22px; border-radius:999px; background:var(--f-btn); color:var(--f-on); font-size:15px; }
-.font-note { margin:0; font-size:12.5px; opacity:.75; }
+.font-note { margin:8px 0; font-size:12px; opacity:.75; }
 .font-actions { display:flex; flex-wrap:wrap; gap:6px; }
-.drawer .font-list { margin-top:8px; }
-.drawer .font-name { font-size:22px; }
-@media (max-width:900px) { .font-split { grid-template-columns:minmax(0,1fr); } .font-side { order:-1; } #font-preview { padding:18px 12px; gap:10px; } .fp-text { display:none; } }
-@media (max-width:1100px) { body[data-page="fonts"] { grid-template-columns:78px minmax(0,1fr); } }
-@media (max-width:860px) { body[data-page="fonts"], html body.nav-closed[data-page="fonts"] { grid-template-columns:1fr; grid-template-rows:auto 1fr; } body[data-page="fonts"] main { padding:12px 10px 32px; } }
-html body[data-page="fonts"] main, html body.drawer-open[data-page="fonts"] main { padding:20px 24px 48px !important; }
-@media (max-width:860px) { html body[data-page="fonts"] main, html body.drawer-open[data-page="fonts"] main { padding:12px 10px 32px !important; } }
 aside .font-list { margin-top:10px; }
 aside .font-name { font-size:22px; }
+.font-panel .font-chips { margin-bottom:4px; }
+.font-actions .btn { cursor:pointer; }
+.font-empty { font-size:13px; opacity:.7; }
+aside .font-name { white-space:normal; overflow-wrap:anywhere; }

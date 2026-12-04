@@ -787,7 +787,7 @@ setSide(side.w);
 
 // ================= Diamond: 1st click hides the panel, 2nd hides the menu strip, 3rd brings both back =================
 let navTimer = 0, navClosed = !!store.get("pl3-nav-closed", false);
-const hasPanel = () => !["home", "book", "fonts"].includes(S.page);
+const hasPanel = () => !["home", "book"].includes(S.page);
 function labelDiamond() {
   const b = $("diamond");
   b.title = navClosed ? "Show sidebar" : hasPanel() && !side.closed ? "Hide side panel" : "Hide menu strip";
@@ -812,18 +812,17 @@ $("diamond").onclick = () => {
 setNav(navClosed);
 
 // ================= Pages =================
-const PAGES = ["home", "book", "preview", "image", "video", "logo", "fonts", "lab"];
+const PAGES = ["home", "book", "preview", "image", "video", "logo", "lab"];
 const STAGE_TEXT = { preview: ["Preview & paint", "See the palette on a real design"], image: ["Image", "Replace the colours inside your picture"], video: ["Video", "Replace the colours inside your video"], logo: ["Brand & logo", "Change the name and style, paint it, download it"] };
 function setPage(page) {
   if (page === "palettes") page = "preview"; // old bookmarks
+  if (page === "fonts") { page = "preview"; S.tab = "fonts"; renderSide(); } // fonts now live in the side panel
   if (!PAGES.includes(page)) page = "home";
   S.page = page; store.set("pl3-page", page); document.body.dataset.page = page;
   if (location.hash !== "#" + page) location.hash = page;
   const studio = ["preview", "image", "video", "logo"].includes(page);
   $("view-home").hidden = page !== "home";
-  document.querySelector(".hero").hidden = ["home", "book", "fonts", "lab"].includes(page);
-  $("view-fonts").hidden = page !== "fonts";
-  if (page === "fonts") window.Fonts?.render();
+  document.querySelector(".hero").hidden = ["home", "book", "lab"].includes(page);
   $("view-book").hidden = page !== "book";
   if (page === "book") window.Book.enter();
   $("view-studio").hidden = !studio;

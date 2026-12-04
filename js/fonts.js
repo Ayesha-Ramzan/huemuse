@@ -1,5 +1,5 @@
 "use strict";
-// Fonts page: the fonts from the reference video, free logo fonts, and your own font files.
+// Fonts: the fonts from the reference video, free logo fonts, and your own font files.
 // Loaded before app.js (the logo needs it), so nothing from app.js is used until a function is called.
 (() => {
   const FREE = {
@@ -65,7 +65,7 @@
       await register(f);
       mine = [...mine.filter((x) => x.name !== clean), f];
       let kept = true; try { localStorage.setItem("pl3-fonts", JSON.stringify(mine)); } catch { kept = false; }
-      apply({ id: clean, font: clean }); if (S.page === "fonts") render();
+      apply({ id: clean, font: clean }); reload();
       if (!kept) toast(`${clean} added for now. It is too large to remember after a reload.`, 3500);
     } catch { toast("This file could not be read as a font."); }
   }
@@ -73,10 +73,10 @@
     mine = mine.filter((x) => x.name !== name);
     try { localStorage.setItem("pl3-fonts", JSON.stringify(mine)); } catch {}
     if (brand.font === name) apply(null);
-    render();
+    reload();
   }
 
-  const state = { text: "", size: 44, group: "All" };
+  const state = { group: "All" };
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || "", textContent: text || "" });
   const button = (label, fn, cls = "btn sm") => { const b = el("button", cls, label); b.type = "button"; b.onclick = fn; return b; };
   function picker(label, fn, cls = "btn sm") {
@@ -125,93 +125,53 @@
     toast(row ? `${row.id} added${brand.own && S.page === "logo" ? " (your logo is a picture, so it keeps its own letters)" : ""}` : "Font removed", 2200);
   }
 
-  // ----- The vertical list, used by the Fonts page and by the Font tool -----
-  function list(rowsShown, withTools) {
+  // ----- The Font button of the side panel: every font in one vertical list -----
+  function list(shown) {
     const box = el("div", "font-list"); let group = "";
-    rowsShown.forEach((r) => {
+    shown.forEach((r) => {
       if (r.group !== group) box.append(el("h4", "font-group", group = r.group));
       const line = el("div", "font-row"); line.dataset.font = r.id;
       const main = button("", () => apply(r), "font-pick"), f = logoFont(r.font);
       const name = el("span", "font-name", r.id); name.style.fontFamily = stack(f);
       main.append(name, el("small", "", r.hint), el("em", "", "✓"));
-      line.append(main);
-      if (withTools) {
-        const tools = el("div", "font-tools");
-        const css = f.own ? null : `@import url("${sheetUrl([r.font])}");\nfont-family: "${r.font}", ${f.script ? "cursive" : "serif"};`;
-        if (css) { const c = button("CSS", () => copy(css, "CSS copied"), "font-tool"); c.title = `Copy the CSS for ${r.font}`; tools.append(c); }
-        if (r.video && !own(r.id)) {
-          const add = picker("⤒", (file) => addFile(file, r.id), "font-tool"); add.title = "Add the real font file. " + r.video.licence; add.setAttribute("aria-label", `Add the ${r.id} font file`);
-          const find = Object.assign(el("a", "font-tool", "↗"), { href: "https://www.google.com/search?q=" + encodeURIComponent(r.id + " font official licence"), target: "_blank", rel: "noopener noreferrer", title: "Find it. " + r.video.licence });
-          find.setAttribute("aria-label", `Search for the ${r.id} font`); tools.append(add, find);
-        }
-        if (own(r.id)) { const x = button("✕", () => removeOwn(r.id), "font-tool"); x.title = "Remove this file"; x.setAttribute("aria-label", `Remove ${r.id}`); tools.append(x); }
-        line.append(tools);
+      const tools = el("div", "font-tools");
+      if (!f.own) { const c = button("CSS", () => copy(`@import url("${sheetUrl([r.font])}");\nfont-family: "${r.font}", ${f.script ? "cursive" : "serif"};`, "CSS copied"), "font-tool"); c.title = `Copy the CSS for ${r.font}`; tools.append(c); }
+      if (r.video && !own(r.id)) {
+        const add = picker("⤒", (file) => addFile(file, r.id), "font-tool"); add.title = "Add the real font file. " + r.video.licence; add.setAttribute("aria-label", `Add the ${r.id} font file`);
+        const find = Object.assign(el("a", "font-tool", "↗"), { href: "https://www.google.com/search?q=" + encodeURIComponent(r.id + " font official licence"), target: "_blank", rel: "noopener noreferrer", title: "Find it. " + r.video.licence });
+        find.setAttribute("aria-label", `Search for the ${r.id} font`); tools.append(add, find);
       }
-      box.append(line);
+      if (own(r.id)) { const x = button("✕", () => removeOwn(r.id), "font-tool"); x.title = "Remove this file"; x.setAttribute("aria-label", `Remove ${r.id}`); tools.append(x); }
+      line.append(main, tools); box.append(line);
     });
     return box;
   }
+  // Tick the font in use and say what it is doing.
   function mark() {
     const now = current();
     document.querySelectorAll(".font-row").forEach((x) => { const on = x.dataset.font === now?.id; x.classList.toggle("on", on); x.querySelector(".font-pick").setAttribute("aria-pressed", on); });
-    sample();
+    const note = document.querySelector(".font-note"); if (!note) return;
+    note.textContent = now ? `Added: ${now.id}${now.id !== now.font ? ` (shown with ${now.font})` : ""}.${headingsOnly(now.font) ? " This style goes on headings only." : ""}${now.video ? " " + now.video.licence : ""}` : "No font added yet.";
+    if (S.page === "image" || S.page === "video") note.textContent += ` Text inside your ${S.page === "image" ? "picture" : "video"} file does not change.`;
+    const remove = document.querySelector(".font-remove"); if (remove) remove.disabled = !now;
   }
-  function sample() {
-    const box = document.getElementById("font-preview"); if (!box) return;
-    const now = current(), f = now && logoFont(now.font), r = S.cur.roles;
-    box.style.setProperty("--f-bg", r.bg);
-    box.style.setProperty("--f-ink", fixContrast(r.text, r.bg, 7));
-    box.style.setProperty("--f-main", fixContrast(r.primary, r.bg, 4.5));
-    box.style.setProperty("--f-btn", r.primary); box.style.setProperty("--f-on", onColor(r.primary));
-    const family = f ? stack(f) : "Georgia, serif", bodyFamily = f && !headingsOnly(f.name) ? family : "system-ui, sans-serif";
-    box.innerHTML = "";
-    const big = el("p", "fp-big", state.text || "Maison Aurelle"); big.style.fontFamily = family;
-    const text = el("div", "fp-text"); text.style.fontFamily = bodyFamily;
-    text.append(el("p", "", "Fine goods, made slowly. The quick brown fox jumps over the lazy dog. 0123456789"), el("span", "fp-btn", "Shop the collection"));
-    box.append(big, text);
-    const note = el("p", "font-note", now ? `Added: ${now.id}${now.id !== now.font ? ` (shown with ${now.font})` : ""}. It is on your designs, logo and My Page.${headingsOnly(now.font) ? " This style goes on headings only." : ""}` : "Click a font in the list to add it. Click another to replace it.");
-    if (now?.video) note.textContent += " " + now.video.licence;
-    const actions = el("div", "font-actions");
-    actions.append(button("See on design", () => go("preview")), button("See on logo", () => go("logo")), button("See on My Page", () => go("lab")), button("Remove font", () => apply(null)));
-    actions.lastChild.disabled = !now;
-    box.parentElement.querySelectorAll(".font-note, .font-actions").forEach((x) => x.remove());
-    box.after(note, actions);
-  }
-  function cards() {
-    const out = document.getElementById("font-column"); out.innerHTML = "";
-    const shown = rows().filter((r) => state.group === "All" || r.group === state.group);
-    out.append(shown.length ? list(shown, true) : el("p", "note", "No fonts here yet. Use “Import my font”."));
-    mark();
-  }
-  function render() {
-    const view = document.getElementById("view-fonts"); if (!view) return;
-    ensure(ALL_FREE);
-    view.style.setProperty("--f-size", state.size + "px");
-    view.innerHTML = "";
-    const top = el("section", "sec font-top"), title = el("div", "title");
-    title.append(el("h3", "", "Fonts"), el("small", "", `${VIDEO.length} from your video · ${ALL_FREE.length} free logo fonts · click one to add it`));
-    const text = Object.assign(el("input", "font-text"), { type: "text", placeholder: "Type your brand name to try it", value: state.text, maxLength: 60 });
-    text.setAttribute("aria-label", "Preview text");
-    text.oninput = () => { state.text = text.value; sample(); };
-    const size = Object.assign(document.createElement("input"), { type: "range", min: 28, max: 96, value: state.size });
-    size.setAttribute("aria-label", "Preview size");
-    size.oninput = () => { state.size = Number(size.value); view.style.setProperty("--f-size", state.size + "px"); };
-    const chips = el("div", "font-chips");
-    ["All", "From your video", ...Object.keys(FREE), "My fonts"].forEach((g) => { const b = button(g, () => { state.group = g; chips.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); cards(); }, "chip"); b.setAttribute("aria-pressed", state.group === g); chips.append(b); });
-    const bar = el("div", "font-bar"); bar.append(text, size, picker("⤒ Import my font", (f) => addFile(f)));
-    top.append(title, bar, chips);
-    const split = el("div", "font-split"), column = el("section", "sec"), side = el("section", "sec font-side"), preview = el("div");
-    column.id = "font-column"; preview.id = "font-preview"; side.append(preview);
-    split.append(column, side); view.append(top, split); cards();
-  }
-  // The same list inside the Font tool, so it can be tried while looking at your work.
-  function toolList() { ensure(ALL_FREE); const box = list(rows(), false); queueMicrotask(mark); return box; }
-  // The Font tab of the side panel.
   function sideList() {
-    const box = el("div"), bar = el("div", "font-actions");
-    bar.append(button("Remove font", () => apply(null)), button("All fonts and import…", () => go("fonts")));
-    box.append(bar, toolList()); return box;
+    ensure(ALL_FREE);
+    const box = el("div", "font-panel"), bar = el("div", "font-actions"), chips = el("div", "font-chips"), holder = el("div");
+    const remove = button("Remove font", () => apply(null)); remove.classList.add("font-remove");
+    bar.append(picker("⤒ Import my font", (f) => addFile(f)), remove);
+    const fill = () => {
+      const shown = rows().filter((r) => state.group === "All" || r.group === state.group);
+      holder.replaceChildren(shown.length ? list(shown) : el("p", "font-empty", "No fonts here yet. Use “Import my font”."));
+      mark();
+    };
+    ["All", "From your video", ...Object.keys(FREE), "My fonts"].forEach((g) => { const b = button(g, () => { state.group = g; chips.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); fill(); }, "chip"); b.setAttribute("aria-pressed", state.group === g); chips.append(b); });
+    box.append(bar, el("p", "font-note"), chips, holder); fill();
+    queueMicrotask(mark);
+    return box;
   }
+  // Draw the list again (after adding or removing a file) without losing your place.
+  function reload() { if (S.tab !== "fonts") return; const body = document.getElementById("side-body"), at = body.scrollTop; renderSide(); body.scrollTop = at; }
   paintStage();
-  window.Fonts = { sideList, render, logoFont, embed, ensure, pageCss, toolList, apply, repaint: paintStage, chosen: () => current(), _free: ALL_FREE };
+  window.Fonts = { sideList, logoFont, embed, ensure, pageCss, apply, repaint: paintStage, chosen: () => current(), _free: ALL_FREE };
 })();
