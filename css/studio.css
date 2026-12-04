@@ -774,3 +774,15 @@ body[data-page="home"] main { padding:16px 18px 32px; }
 .swap-card { cursor:pointer; }
 .part-dots .part-dot { border-radius:50% !important; width:26px !important; height:26px !important; min-width:0 !important; min-height:0 !important; }
 .part-dots .part-dot.on { width:34px !important; height:34px !important; }
+
+/* My Page: the sample app stays visible, with a small import bar on top */
+#lab-empty.over-sample { inset:auto auto 18px 50%; transform:translateX(-50%); width:auto; height:auto; background:none; padding:0; pointer-events:none; }
+#lab-empty.over-sample > div { pointer-events:auto; display:flex; align-items:center; gap:10px; background:rgba(255,255,255,.96); border:1px solid #E2DCD0; border-radius:14px; padding:8px 10px 8px 14px; box-shadow:0 14px 34px rgba(20,20,30,.18); white-space:nowrap; }
+#lab-empty.over-sample > div::before { content:"Sample app · import yours"; font:600 13px Inter,system-ui,sans-serif; color:#1F1C18; }
+#lab-empty.over-sample b, #lab-empty.over-sample p, #lab-empty.over-sample .mid-row + .mid-row { display:none; }
+#lab-empty.over-sample .mid-row { margin:0; gap:6px; }
+#lab-empty.over-sample .btn { padding:7px 12px; font-size:12.5px; }
+#lab-wrap #lab-empty.over-sample { position:absolute !important; top:auto !important; right:auto !important; bottom:18px !important; left:50% !important; transform:translateX(-50%) !important; width:max-content !important; max-width:calc(100% - 24px); height:auto !important; min-height:0 !important; display:block !important; background:none !important; padding:0 !important; }
+#lab-empty.over-sample > div { flex-wrap:nowrap; }
+#lab-empty.over-sample .mid-row { display:flex !important; flex-wrap:nowrap !important; }
+#lab-empty.over-sample .mid-row + .mid-row { display:none !important; }

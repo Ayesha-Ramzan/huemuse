@@ -231,7 +231,7 @@
   function openPage(name) { L.page = name; allPages = false; scroll = [0, 0]; save(); renderBar(); renderPreview(); }
   function renderPreview() {
     const has = !!L.files.length;
-    $("lab-empty").hidden = has;
+    $("lab-empty").hidden = has && !L.sample; $("lab-empty").classList.toggle("over-sample", !!L.sample);
     $("lab-all").setAttribute("aria-pressed", allPages);
     $("lab-wrap").hidden = allPages; const grid = $("lab-grid"); grid.hidden = !allPages; grid.innerHTML = "";
     // A fresh iframe each time, so redrawing the preview does not fill the browser's Back history.
@@ -285,6 +285,7 @@
   const reset = () => { L.map = {}; L.over = []; history.length = 0; scroll = [0, 0]; showOriginal = false; };
   // New files replace the old files of the same kind; the other kinds stay.
   function add(list, replaceAll = false) {
+    if (L.sample) { replaceAll = true; L.sample = false; }
     const kinds = new Set(list.map((f) => kindOf(f.name)));
     L.files = (replaceAll ? [] : L.files.filter((f) => !kinds.has(kindOf(f.name)))).concat(list);
     if (!file(L.page)) L.page = "";
@@ -387,18 +388,10 @@
   document.querySelectorAll("[data-w]").forEach((b) => { b.onclick = () => { frame.style.width = b.dataset.w; document.querySelectorAll("[data-w]").forEach((x) => x.setAttribute("aria-pressed", x === b)); }; });
   $("lab-apply").onclick = () => applyPalette();
   $("lab-reset").onclick = () => { remember(); L.map = {}; L.over = []; refresh(); };
-  $("lab-clear").onclick = () => { if (!confirm("Remove the files from this practice page? Your real files are not touched.")) return; Object.assign(L, fresh()); history.length = 0; editing = ""; allPages = false; refresh(); };
-  $("lab-sample").onclick = () => {
-    if (L.files.length && !confirm("Replace the files here with the sample app?")) return;
-    const page = (title, body) => `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>${title}</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <nav><b>Atelier</b><a href="index.html">Home</a><a href="shop.html">Shop</a><a href="about.html">About</a></nav>\n  <main>\n${body}\n  </main>\n  <script src="script.js"><\/script>\n</body>\n</html>\n`;
-    add([
-      { name: "index.html", text: page("Home", `    <h1>Crafted slowly, worn for years</h1>\n    <p>A small practice app with three pages.</p>\n    <button class="thanks">Explore collection</button>\n    <div class="cards"><article><h3>Silk</h3><p>Soft and light.</p></article><article><h3>Linen</h3><p>Cool and honest.</p></article></div>`) },
-      { name: "shop.html", text: page("Shop", `    <h1>The shop</h1>\n    <div class="cards"><article><h3>Scarf</h3><p>$48</p><button class="thanks">Buy</button></article><article><h3>Tote</h3><p>$72</p><button class="thanks">Buy</button></article></div>`) },
-      { name: "about.html", text: page("About", `    <h1>About us</h1>\n    <p>A two-person studio making fewer, better things.</p>`) },
-      { name: "style.css", text: `body { margin: 0; font-family: Georgia, serif; background: #ffffff; color: #222222; }\nnav { display: flex; gap: 20px; align-items: center; padding: 18px 32px; border-bottom: 1px solid #e5e5e5; }\nnav b { margin-right: auto; font-size: 22px; color: #2563eb; }\na { color: #222222; text-decoration: none; }\nmain { padding: 48px 32px; max-width: 720px; margin: auto; text-align: center; }\nh1 { font-size: 40px; }\np { color: #555555; }\nbutton { background: #2563eb; color: #ffffff; border: 0; padding: 14px 26px; border-radius: 40px; cursor: pointer; }\n.cards { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 36px; }\narticle { flex: 1; min-width: 180px; background: #f3f4f6; padding: 20px; border-radius: 16px; border-top: 4px solid #f59e0b; }\n` },
-      { name: "script.js", text: `document.querySelectorAll(".thanks").forEach((b) => b.addEventListener("click", () => { b.textContent = "Thank you ✓"; }));\n` }
-    ], true);
-  };
+  $("lab-clear").onclick = () => { if (!confirm("Remove the files from this practice page? Your real files are not touched.")) return; Object.assign(L, fresh()); history.length = 0; editing = ""; allPages = false; refresh(); loadSample(); };
+  // The sample app: shown whenever no code of your own is here. Importing your code replaces it.
+  function loadSample() { add(window.SAMPLE_APP.map((f) => ({ ...f })), true); L.sample = true; L.page = "index.html"; save(); renderPreview(); }
+  $("lab-sample").onclick = () => { if (L.files.length && !L.sample && !confirm("Replace the files here with the sample app?")) return; loadSample(); };
   // ---------- Downloading ----------
   function downloadKind(kind) {
     const list = outputs().filter(([n]) => kindOf(n) === kind);
@@ -441,6 +434,7 @@
     // The open page with its styles and scripts inside, ready to double-click.
     single() { const page = current(); if (page) download(base(page.name).replace(/\.html?$/i, "") + "-recoloured.html", previewDoc(page, false, false), "text/html"); },
     hasFiles: () => !!L.files.length,
+    isSample: () => !!L.sample,
     originals: () => scan().map((c) => c.key),
     current: () => (L.files.length ? myColours() : []),
     featureColour: (id) => L.over.find((o) => o.fid === id)?.color,
@@ -477,5 +471,5 @@
     _test: { swapCss, swapHtml, swapJs, scan, outputs, applyPalette, add, L }
   };
   $("lab-reset").after(Object.assign(document.createElement("span"), { className: "spacer" }), $("lab-sample"), $("lab-clear"));
-  refresh();
+  if (!L.files.length) loadSample(); else refresh();
 })();
