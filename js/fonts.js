@@ -206,6 +206,12 @@
   }
   // The same list inside the Font tool, so it can be tried while looking at your work.
   function toolList() { ensure(ALL_FREE); const box = list(rows(), false); queueMicrotask(mark); return box; }
+  // The Font tab of the side panel.
+  function sideList() {
+    const box = el("div"), bar = el("div", "font-actions");
+    bar.append(button("Remove font", () => apply(null)), button("All fonts and import…", () => go("fonts")));
+    box.append(bar, toolList()); return box;
+  }
   paintStage();
-  window.Fonts = { render, logoFont, embed, ensure, pageCss, toolList, apply, repaint: paintStage, chosen: () => current(), _free: ALL_FREE };
+  window.Fonts = { sideList, render, logoFont, embed, ensure, pageCss, toolList, apply, repaint: paintStage, chosen: () => current(), _free: ALL_FREE };
 })();

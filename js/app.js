@@ -541,12 +541,13 @@ function updatePickCount() { $("pick-count").textContent = S.likes.length || "";
 // ================= Sidebar router =================
 const SUBS = { wheel: "Turn the wheel to create new light luxury palettes.", adjust: "Change the light and colour strength of the preview.", make: "Build palettes from any colour you like." };
 function renderSide() {
-  $("side-title").textContent = { all: "All palettes", colours: "All colours", picks: "Favourites" }[S.tab] || S.tab[0].toUpperCase() + S.tab.slice(1);
-  $("shade").hidden = S.tab === "adjust";
+  $("side-title").textContent = { all: "All palettes", colours: "All colours", picks: "Favourites", fonts: "Fonts" }[S.tab] || S.tab[0].toUpperCase() + S.tab.slice(1);
+  $("shade").hidden = ["adjust", "fonts"].includes(S.tab);
   $("shade").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.shade === S.shade));
   document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
   const tools = ["library", "colours", "all"].includes(S.tab);
   $("side-tools").hidden = !tools;
+  if (S.tab === "fonts") $("side-sub").textContent = "Click a font to add it · click another to replace it";
   if (SUBS[S.tab]) $("side-sub").textContent = SUBS[S.tab];
   if (tools) {
     const st = { library: S.lib, colours: S.col, all: S.all }[S.tab];
@@ -561,7 +562,7 @@ function renderSide() {
     });
   }
   const body = $("side-body"); body.innerHTML = "";
-  ({ adjust: (b) => b.append(Adjust.controls()), all: renderAll, wheel: (b) => { renderWheel(b); b.append(heading("Make from your colour")); renderMake(b); }, library: renderLibrary, colours: renderColours, make: renderMake, picks: renderPicks })[S.tab](body);
+  ({ adjust: (b) => b.append(Adjust.controls()), all: renderAll, wheel: (b) => { renderWheel(b); b.append(heading("Make from your colour")); renderMake(b); }, library: renderLibrary, colours: renderColours, make: renderMake, picks: renderPicks, fonts: (b) => b.append(window.Fonts.sideList()) })[S.tab](body);
   markCurrent();
 }
 

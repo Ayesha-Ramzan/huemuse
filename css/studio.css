@@ -522,8 +522,7 @@ aside .tabs button, aside .tabs button[data-tab="all"] { flex-direction:column; 
 
 aside .tabs { grid-template-columns:repeat(6,1fr); }
 aside .tabs button { grid-column:span 2; }
-aside .tabs button[data-tab="picks"], aside .tabs button[data-tab="adjust"] { grid-column:span 3; }
-aside .tabs button[data-tab="adjust"] { order:2; } aside .tabs button[data-tab="picks"] { order:1; }
+aside .tabs button[data-tab="picks"] { order:1; } aside .tabs button[data-tab="adjust"] { order:2; } aside .tabs button[data-tab="fonts"] { order:3; }
 
 /* ---------- Paint bar removed: its controls live in Paint part and the dock ---------- */
 #slot-studio, #slot-lab { display:none; }
@@ -878,3 +877,5 @@ body[data-page="fonts"] main { padding:20px 24px 48px; }
 @media (max-width:860px) { body[data-page="fonts"], html body.nav-closed[data-page="fonts"] { grid-template-columns:1fr; grid-template-rows:auto 1fr; } body[data-page="fonts"] main { padding:12px 10px 32px; } }
 html body[data-page="fonts"] main, html body.drawer-open[data-page="fonts"] main { padding:20px 24px 48px !important; }
 @media (max-width:860px) { html body[data-page="fonts"] main, html body.drawer-open[data-page="fonts"] main { padding:12px 10px 32px !important; } }
+aside .font-list { margin-top:10px; }
+aside .font-name { font-size:22px; }
