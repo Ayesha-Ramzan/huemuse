@@ -42,7 +42,7 @@ git clone https://github.com/Ayesha-Ramzan/palette-lab.git
 cd palette-lab
 ```
 
-Then open `index.html` in a modern browser (Chrome, Edge or Firefox).
+Then open `index.html` in a modern browser (tested in Google Chrome).
 
 ## Good to know
 
