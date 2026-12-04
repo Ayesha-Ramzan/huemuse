@@ -789,3 +789,19 @@ body[data-page="home"] main { padding:16px 18px 32px; }
 
 .box-tools { flex-wrap:wrap; }
 .box-tools [aria-pressed="true"] { background:#1F1C18; color:#fff; border-color:#1F1C18; }
+
+/* Hover editor: R Colors and the draggable bucket */
+.rcolors { position:absolute; top:12px; right:22px; z-index:6; display:flex; align-items:center; gap:6px; background:rgba(255,255,255,.96); border:1px solid #E2DCD0; border-radius:12px; padding:5px; box-shadow:0 10px 26px rgba(20,20,30,.16); }
+.rcolors .btn { padding:7px 12px; font-size:12.5px; }
+.rc-bucket { display:flex; align-items:center; gap:6px; padding:5px 10px 5px 6px; border-radius:9px; border:1px dashed #B9AE98; cursor:grab; font:600 12px Inter,system-ui,sans-serif; color:#1F1C18; background:#fff; user-select:none; }
+.rc-bucket:active { cursor:grabbing; }
+.rc-bucket i { width:22px; height:22px; border-radius:6px; background:var(--rc,#ddd); border:1px solid rgba(0,0,0,.15); }
+.rc-pop { position:absolute; top:58px; right:22px; z-index:7; width:280px; background:#fff; border:1px solid #E2DCD0; border-radius:14px; padding:12px; box-shadow:0 18px 44px rgba(20,20,30,.2); display:grid; gap:8px; }
+.rc-pop[hidden] { display:none; }
+.rc-pop .rc-pick { display:flex; gap:10px; align-items:center; }
+.rc-pop .rc-pick input[type=color] { width:64px; height:44px; border:0; padding:0; background:none; cursor:pointer; }
+.rc-pop .rc-pick input[type=text] { flex:1; font:600 13px ui-monospace,monospace; padding:8px; border:1px solid #E2DCD0; border-radius:8px; }
+.rc-pop small { font-size:11px; color:var(--ui-mute); }
+.rc-pop .rc-row { display:flex; flex-wrap:wrap; gap:5px; }
+.rc-pop .rc-row button { width:24px; height:24px; border-radius:6px; border:1px solid rgba(0,0,0,.15); }
+.app-feats { margin-top:6px; } .app-feats > summary { cursor:pointer; font-weight:700; font-size:12.5px; padding:6px 2px; }

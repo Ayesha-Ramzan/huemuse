@@ -12,7 +12,43 @@
   const history = [];
   let showOriginal = false, painting = false, allPages = false, scroll = [0, 0], editing = "";
   // Dotted boxes: every section and every piece of text gets its own box you can pick and paint.
-  let boxChain = [], boxAt = 0;
+  let boxChain = [], boxAt = 0, boxZone = "";
+  const boxMode = () => (L.boxes === false ? "off" : L.boxes === "all" ? "all" : "hover");
+  const ZONE = /^(text|fill|media|background|border-(top|right|bottom|left))$/, HEX = /^#[0-9A-F]{6}$/;
+  // Every colour you can change on one element, in the words you would use for it.
+  function boxRows(b, zone) {
+    const s = b.sel, inside = `${s}, ${s} *`, hasB = b.sides.some(Boolean), rows = [];
+    const add = (id, label, sel, prop, was, value) => rows.push({ id, label, sel, prop, was: was || "", value: value || null });
+    const border = (label) => add("border", label, s, hasB ? "border-color" : "border", b.sides.find(Boolean), hasB ? null : "2px solid {c}");
+    const T = /^h\d$/.test(b.tag) ? "Heading colour" : { p: "Paragraph colour", a: "Link colour", li: "List text colour", label: "Label colour", td: "Cell text colour", th: "Cell text colour", blockquote: "Quote colour" }[b.tag] || "Text colour";
+    if (b.kind === "text") { add("text", T, inside, "color", b.color); add("background", "Highlight behind text", s, "background", b.bg); if (b.tag === "a") add("underline", "Underline colour", s, "text-decoration-color", b.color); border("Border colour"); }
+    else if (b.kind === "button") { add("fill", "Button colour", s, "background", b.bg); add("text", "Button text", inside, "color", b.color); border("Button border"); add("shadow", "Button shadow", s, "box-shadow", "", "0 8px 20px {c}"); }
+    else if (b.kind === "input") { add("fill", "Field background", s, "background", b.bg); add("text", "Field text", s, "color", b.color); border("Field border"); add("focus", "Focus ring", s + ":focus", "outline", "", "2px solid {c}"); }
+    else if (b.kind === "media") {
+      const N = b.tag === "video" ? "Video" : b.tag === "svg" ? "Icon" : b.tag === "iframe" ? "Embed" : "Image";
+      add("media", N + " border", s, hasB ? "border-color" : "border", b.sides.find(Boolean), hasB ? null : "3px solid {c}");
+      add("background", N + " background", s, "background", b.bg); add("shadow", N + " shadow", s, "box-shadow", "", "0 12px 30px {c}"); add("outline", N + " outline", s, "outline", "", "3px solid {c}");
+      if (b.tag === "svg") add("text", "Icon colour", inside, "fill", "");
+    } else {
+      add("background", "Background", s, "background", b.bg); add("text", "All text inside", inside, "color", b.color);
+      if (b.has.h) add("headings", "Headings inside", ["h1", "h2", "h3", "h4", "h5", "h6"].map((h) => `${s} ${h}`).join(", "), "color", "");
+      if (b.has.p) add("paragraphs", "Paragraphs inside", `${s} p`, "color", "");
+      if (b.has.a) add("links", "Links inside", `${s} a`, "color", "");
+      if (b.has.btn) add("buttons", "Buttons inside", `${s} button, ${s} .btn, ${s} input[type=submit]`, "background", "");
+      if (b.has.media) add("media-in", "Image & video borders inside", `${s} img, ${s} video`, "border", "", "3px solid {c}");
+      border("Border colour"); add("shadow", "Shadow colour", s, "box-shadow", "", "0 12px 30px {c}");
+    }
+    const side = /^border-(\w+)$/.exec(zone || "")?.[1];
+    if (side) { const w = b.sides[["top", "right", "bottom", "left"].indexOf(side)]; rows.unshift({ id: zone, label: side[0].toUpperCase() + side.slice(1) + " border", sel: s, prop: w ? `border-${side}-color` : `border-${side}`, was: w, value: w ? null : "3px solid {c}" }); }
+    return rows;
+  }
+  const rowFor = (rows, zone) => rows.find((r) => r.id === zone) || (zone === "media" && rows.find((r) => r.id === "media")) || rows[0];
+  function cleanChain(chain) {
+    return chain.filter((b) => b && safeSelector(b.sel) && typeof b.name === "string").slice(0, 12).map((b) => ({
+      sel: b.sel, kind: ["text", "box", "media", "button", "input"].includes(b.kind) ? b.kind : "box", tag: String(b.tag || "").replace(/[^a-z0-9]/g, "").slice(0, 12), name: String(b.name).slice(0, 80),
+      color: HEX.test(b.color) ? b.color : "", bg: HEX.test(b.bg) ? b.bg : "", sides: [0, 1, 2, 3].map((i) => (HEX.test(b.sides?.[i]) ? b.sides[i] : "")),
+      has: { h: !!b.has?.h, p: !!b.has?.p, btn: !!b.has?.btn, a: !!b.has?.a, media: !!b.has?.media }, page: current()?.name || "" }));
+  }
 
   const of = (kind) => L.files.filter((f) => kindOf(f.name) === kind);
   const file = (name) => L.files.find((f) => f.name === name);
@@ -122,21 +158,27 @@
   const appRules = () => rules(L.over.filter((o) => !o.page));
 
   // Runs inside the sandboxed preview. It can only talk to Palette Lab through messages.
-  function helper(paint, at, cursor, probes, boxes, picked) {
+  function helper(paint, at, cursor, probes, mode, picked) {
     let on = paint, last = null;
-    // ----- Dotted boxes -----
-    const TEXT_TAGS = /^(h[1-6]|p|a|button|li|label|span|small|b|strong|em|td|th|summary|blockquote|dt|dd|figcaption|caption|legend|q|cite|code)$/;
-    const BOX_TAGS = /^(header|nav|main|section|article|aside|footer|form|table|details|figure|ul|ol|input|select|textarea)$/;
+    // ----- Hover editing: each element, and each side of its border, is its own dotted zone -----
+    const TEXT_TAGS = /^(h[1-6]|p|a|li|label|span|small|b|strong|em|td|th|summary|blockquote|dt|dd|figcaption|caption|legend|q|cite|code)$/;
+    const BOX_TAGS = /^(header|nav|main|section|article|aside|footer|form|table|details|figure|ul|ol)$/;
+    const MEDIA_TAGS = /^(img|video|picture|canvas|svg|iframe|audio)$/;
     const NAMES = { header: "Top bar", nav: "Menu", main: "Main area", section: "Section", article: "Card", aside: "Side panel", footer: "Footer", form: "Form", table: "Table", details: "Question box", figure: "Figure", ul: "List", ol: "List", input: "Input box", select: "Dropdown", textarea: "Text area",
-      h1: "Heading", h2: "Heading", h3: "Heading", h4: "Heading", h5: "Heading", h6: "Heading", p: "Text", a: "Link", button: "Button", li: "List item", label: "Label", span: "Text", small: "Small text", b: "Bold text", strong: "Bold text", em: "Italic text", td: "Table cell", th: "Table heading", summary: "Question", blockquote: "Quote", div: "Box" };
+      h1: "Heading", h2: "Heading", h3: "Heading", h4: "Heading", h5: "Heading", h6: "Heading", p: "Paragraph", a: "Link", button: "Button", li: "List item", label: "Label", span: "Text", small: "Small text", b: "Bold text", strong: "Bold text", em: "Italic text", td: "Table cell", th: "Table heading", summary: "Question", blockquote: "Quote", div: "Box",
+      img: "Image", video: "Video", picture: "Image", canvas: "Canvas", svg: "Icon", iframe: "Embedded page", audio: "Audio" };
+    const SIDES = ["top", "right", "bottom", "left"], cap = (s) => s[0].toUpperCase() + s.slice(1);
     const hasText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     const painted = (cs) => (cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") || parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.borderLeftWidth) > 0 || cs.boxShadow !== "none";
     const kindOf = (el) => {
-      if (el === document.body || el === document.documentElement || el.id === "pl-boxes") return "";
+      if (!el || el.nodeType !== 1 || el === document.body || el === document.documentElement || el.closest("#pl-edit, #pl-all")) return "";
       const t = el.localName, r = el.getBoundingClientRect();
-      if (r.width < 8 || r.height < 8) return "";
+      if (r.width < 6 || r.height < 6) return "";
+      if (MEDIA_TAGS.test(t)) return t === "svg" && el.parentElement?.closest("button, a") ? "" : "media";
+      if (t === "button" || (t === "input" && /^(submit|button|reset)$/.test(el.type)) || (t === "a" && /\b(btn|button)/.test(el.className))) return "button";
+      if (/^(input|select|textarea)$/.test(t)) return "input";
       if (TEXT_TAGS.test(t) && hasText(el)) return "text";
-      if (t === "button" || t === "a") return "text";
+      if (t === "a") return "text";
       if (BOX_TAGS.test(t)) return "box";
       if (t === "div" || t === "span" || t === "i") { const cs = getComputedStyle(el); if (painted(cs)) return "box"; if (hasText(el)) return "text"; }
       return "";
@@ -145,42 +187,84 @@
       let n = NAMES[el.localName] || el.localName;
       const cls = [...el.classList].find((c) => !/^(active|on|is-|has-)/.test(c));
       if (cls) n += " ." + cls;
-      const words = hasText(el) ? el.textContent.trim().replace(/\s+/g, " ") : "";
-      if (words) n += " “" + (words.length > 26 ? words.slice(0, 24) + "…" : words) + "”";
+      const words = el.getAttribute("alt") || (hasText(el) ? el.textContent.trim().replace(/\s+/g, " ") : "");
+      if (words) n += " “" + (words.length > 24 ? words.slice(0, 22) + "…" : words) + "”";
       return n;
     };
-    const hex = (c) => { const m = c.match(/[\d.]+/g); if (!m || (m.length > 3 && +m[3] === 0)) return ""; return "#" + m.slice(0, 3).map((v) => (+v).toString(16).padStart(2, "0")).join("").toUpperCase(); };
-    let layer = null, chosen = picked;
-    const draw = () => {
-      layer?.remove(); layer = null; if (!boxes) return;
-      layer = document.createElement("div"); layer.id = "pl-boxes";
-      layer.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483646";
-      const sx = scrollX, sy = scrollY;
+    const hex = (c) => { const m = c.match(/[\d.]+/g); if (!m || (m.length > 3 && +m[3] === 0)) return ""; return "#" + m.slice(0, 3).map((v) => Math.round(+v).toString(16).padStart(2, "0")).join("").toUpperCase(); };
+    const owner = (node) => { let el = node && node.nodeType === 1 ? node : node?.parentElement; while (el && el !== document.body && !kindOf(el)) el = el.parentElement; return el && el !== document.body ? el : null; };
+    // Which zone of the element is under the pointer: one side of its border, or its inside.
+    const zoneAt = (el, x, y) => {
+      const r = el.getBoundingClientRect(), k = kindOf(el), cs = getComputedStyle(el);
+      const d = { top: y - r.top, right: r.right - x, bottom: r.bottom - y, left: x - r.left };
+      const side = SIDES.reduce((a, b) => (d[a] <= d[b] ? a : b)), w = parseFloat(cs["border" + cap(side) + "Width"]) || 0;
+      const reach = Math.min(Math.max(6, w + 4), Math.min(r.width, r.height) / 4);
+      if (d[side] <= reach && (k !== "text" || w > 0)) return "border-" + side;
+      return { text: "text", button: "fill", input: "fill", media: "media", box: "background" }[k] || "background";
+    };
+    const zoneName = (el, zone) => {
+      const k = kindOf(el), N = NAMES[el.localName] || "Element";
+      if (zone.startsWith("border-")) return cap(zone.slice(7)) + " border";
+      return { text: /^h\d$/.test(el.localName) ? "Heading colour" : el.localName === "p" ? "Paragraph colour" : el.localName === "a" ? "Link colour" : "Text colour",
+        fill: k === "button" ? "Button colour" : "Field background", media: N + " border", background: "Background" }[zone] || zone;
+    };
+    // The editing layer: hover outline, chosen outline, border side marks and a small label.
+    const ui = document.createElement("div"); ui.id = "pl-edit"; ui.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483646";
+    const mk = () => { const d = document.createElement("div"); d.style.cssText = "position:fixed;box-sizing:border-box;pointer-events:none;display:none"; ui.append(d); return d; };
+    const hoverBox = mk(), hoverEdge = mk(), selBox = mk(), selEdge = mk(), tip = mk();
+    tip.style.cssText += ";background:#1F1C18;color:#fff;font:600 11px/1.2 system-ui,sans-serif;padding:5px 8px;border-radius:6px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.25)";
+    const COL = { box: "166,124,48", text: "59,107,219", media: "124,58,237", button: "13,148,136", input: "13,148,136" };
+    const place = (d, r) => { d.style.display = "block"; d.style.left = r.left + "px"; d.style.top = r.top + "px"; d.style.width = r.width + "px"; d.style.height = r.height + "px"; };
+    const edge = (d, r, side, colour) => {
+      const t = 6, across = side === "top" || side === "bottom";
+      place(d, { left: side === "right" ? r.right - t : r.left, top: side === "bottom" ? r.bottom - t : r.top, width: across ? r.width : t, height: across ? t : r.height });
+      d.style.border = "none"; d.style.borderRadius = "3px"; d.style.background = `repeating-linear-gradient(${across ? 90 : 0}deg, ${colour} 0 7px, transparent 7px 11px)`;
+    };
+    const show = (el, zone, boxD, edgeD, strong) => {
+      const k = kindOf(el) || "box", r = el.getBoundingClientRect();
+      place(boxD, r); boxD.style.borderRadius = "4px";
+      boxD.style.border = strong ? "2.5px solid #1F1C18" : (k === "text" ? "1.5px dotted" : "1.5px dashed") + ` rgba(${COL[k]},.95)`;
+      boxD.style.boxShadow = strong ? "0 0 0 4px rgba(255,255,255,.8)" : "none";
+      if (zone && zone.startsWith("border-")) edge(edgeD, r, zone.slice(7), strong ? "#E8590C" : "#F59F00"); else edgeD.style.display = "none";
+    };
+    const hideHover = () => { hoverBox.style.display = hoverEdge.style.display = tip.style.display = "none"; };
+    const tipAt = (text, x, y) => { tip.textContent = text; tip.style.display = "block"; tip.style.left = Math.max(4, Math.min(innerWidth - tip.offsetWidth - 6, x + 14)) + "px"; tip.style.top = (y > 40 ? y - 32 : y + 18) + "px"; };
+    let chosen = picked && picked.sel ? picked : null;
+    const drawChosen = () => { const el = chosen && mode !== "off" ? document.querySelector(chosen.sel) : null; if (el) show(el, chosen.zone, selBox, selEdge, true); else selBox.style.display = selEdge.style.display = "none"; };
+    const track = (x, y, dragging) => {
+      if (mode === "off") return hideHover();
+      const el = owner(document.elementFromPoint(x, y)); if (!el) return hideHover();
+      const zone = zoneAt(el, x, y); show(el, zone, hoverBox, hoverEdge, false);
+      tipAt((dragging ? "Drop to colour → " : "") + nameOf(el) + " · " + zoneName(el, zone), x, y);
+    };
+    // "Show all boxes": every editable element outlined at once.
+    const drawAll = () => {
+      document.getElementById("pl-all")?.remove(); if (mode !== "all") return;
+      const layer = document.createElement("div"); layer.id = "pl-all"; layer.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483645";
       document.body.querySelectorAll("*").forEach((el) => {
         const k = kindOf(el); if (!k) return;
-        const r = el.getBoundingClientRect(), d = document.createElement("div"), me = sel(el) === chosen;
-        d.style.cssText = `position:absolute;left:${r.left + sx}px;top:${r.top + sy}px;width:${r.width}px;height:${r.height}px;box-sizing:border-box;border-radius:4px;` +
-          (me ? "outline:2.5px solid #1F1C18;outline-offset:2px;box-shadow:0 0 0 5px rgba(255,255,255,.85)" : k === "box" ? "border:1.5px dashed rgba(166,124,48,.85)" : "border:1px dotted rgba(59,107,219,.9)");
-        if (me) { const tag = document.createElement("span"); tag.textContent = nameOf(el); tag.style.cssText = "position:absolute;left:-2px;top:-24px;white-space:nowrap;background:#1F1C18;color:#fff;font:600 11px/1 system-ui,sans-serif;padding:5px 8px;border-radius:6px"; if (r.top + sy < 30) tag.style.top = "4px"; d.append(tag); }
+        const r = el.getBoundingClientRect(), d = document.createElement("div");
+        d.style.cssText = `position:absolute;left:${r.left + scrollX}px;top:${r.top + scrollY}px;width:${r.width}px;height:${r.height}px;box-sizing:border-box;border-radius:4px;border:${k === "text" ? "1px dotted" : "1.5px dashed"} rgba(${COL[k]},.8)`;
         layer.append(d);
       });
       document.body.append(layer);
     };
-    const chainOf = (el) => {
-      const out = [];
-      for (let x = el; x && x !== document.documentElement; x = x.parentElement) {
-        const k = x === document.body ? "box" : kindOf(x); if (!k) continue;
-        const cs = getComputedStyle(x);
-        out.push({ sel: sel(x), kind: k, name: x === document.body ? "Whole page" : nameOf(x), bg: hex(cs.backgroundColor), color: hex(cs.color), border: parseFloat(cs.borderTopWidth) > 0 ? hex(cs.borderTopColor) : "" });
-      }
-      return out;
+    const entry = (x) => {
+      const cs = getComputedStyle(x), q = (s) => !!x.querySelector(s);
+      return { sel: sel(x), kind: x === document.body ? "box" : kindOf(x), tag: x.localName, name: x === document.body ? "Whole page" : nameOf(x), color: hex(cs.color), bg: hex(cs.backgroundColor),
+        sides: SIDES.map((s) => (parseFloat(cs["border" + cap(s) + "Width"]) > 0 ? hex(cs["border" + cap(s) + "Color"]) || "#000000" : "")),
+        has: { h: q("h1,h2,h3,h4,h5,h6"), p: q("p"), btn: q("button,.btn,input[type=submit]"), a: q("a"), media: q("img,video") } };
     };
-    let timer = 0; const later = () => { clearTimeout(timer); timer = setTimeout(draw, 120); };
-    addEventListener("resize", later);
+    const chainOf = (el) => { const out = []; for (let x = el; x && x !== document.documentElement; x = x.parentElement) if (x === document.body || kindOf(x)) out.push(entry(x)); return out; };
+    let timer = 0;
+    addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(() => { drawChosen(); drawAll(); }, 120); });
+    addEventListener("scroll", drawChosen, true);
+    addEventListener("mousemove", (e) => track(e.clientX, e.clientY), true);
+    document.addEventListener("mouseleave", hideHover);
     addEventListener("message", (e) => {
       if (e.source !== parent || !e.data) return;
-      if (e.data.pl === "boxes") { boxes = e.data.on; draw(); }
-      if (e.data.pl === "choose") { chosen = e.data.sel || ""; draw(); }
+      if (e.data.pl === "boxes") { mode = e.data.mode; hideHover(); drawChosen(); drawAll(); }
+      if (e.data.pl === "choose") { chosen = e.data.sel ? { sel: e.data.sel, zone: e.data.zone || "" } : null; drawChosen(); }
     });
     const pointer = document.createElement("style");
     const point = (c) => { pointer.textContent = on && c ? "*{cursor:" + c + " !important}" : ""; if (!pointer.isConnected) document.documentElement.append(pointer); };
@@ -210,11 +294,11 @@
     addEventListener("message", (e) => { if (e.source === parent && e.data && e.data.pl === "paint") { on = e.data.on; if (!on) clear(); point(e.data.cursor); } });
     addEventListener("mouseover", (e) => { if (!on) return; clear(); last = e.target; last.dataset.plOutline = last.style.outline; last.style.outline = "2px dashed #8A6A2F"; }, true);
     addEventListener("click", (e) => {
-      if (boxes) {
+      if (mode !== "off" && !(e.ctrlKey || e.metaKey)) {
         e.preventDefault(); e.stopImmediatePropagation();
-        let el = e.target; while (el && el !== document.body && !kindOf(el)) el = el.parentElement;
-        if (!el) return;
-        chosen = sel(el); draw(); parent.postMessage({ pl: "box", chain: chainOf(el) }, "*"); return;
+        const el = owner(document.elementFromPoint(e.clientX, e.clientY)); if (!el) return;
+        const zone = zoneAt(el, e.clientX, e.clientY); chosen = { sel: sel(el), zone }; drawChosen();
+        parent.postMessage({ pl: "box", chain: chainOf(el), zone }, "*"); return;
       }
       if (on) { e.preventDefault(); e.stopImmediatePropagation(); clear(); parent.postMessage({ pl: "pick", sel: sel(e.target) }, "*"); return; }
       const a = e.target.closest && e.target.closest("a[href]"); if (!a) return;
@@ -224,10 +308,16 @@
       else parent.postMessage({ pl: "nav", href }, "*");
     }, true);
     // A colour dragged from Palette Lab and dropped on the page.
-    addEventListener("dragover", (e) => e.preventDefault(), true);
-    addEventListener("drop", (e) => { e.preventDefault(); const c = e.dataTransfer.getData("text/plain"); if (/^#[0-9a-f]{6}$/i.test(c)) parent.postMessage({ pl: "drop", sel: sel(e.target), color: c }, "*"); }, true);
+    addEventListener("dragover", (e) => { e.preventDefault(); track(e.clientX, e.clientY, true); }, true);
+    addEventListener("dragleave", (e) => { if (!e.relatedTarget) hideHover(); }, true);
+    addEventListener("drop", (e) => {
+      e.preventDefault(); hideHover(); const c = e.dataTransfer.getData("text/plain"); if (!/^#[0-9a-f]{6}$/i.test(c)) return;
+      if (mode === "off") return parent.postMessage({ pl: "drop", sel: sel(e.target), color: c }, "*");
+      const el = owner(document.elementFromPoint(e.clientX, e.clientY)) || document.body, zone = el === document.body ? "background" : zoneAt(el, e.clientX, e.clientY);
+      chosen = { sel: sel(el), zone }; drawChosen(); parent.postMessage({ pl: "boxdrop", chain: chainOf(el), zone, color: c }, "*");
+    }, true);
     addEventListener("scroll", () => parent.postMessage({ pl: "scroll", x: scrollX, y: scrollY }, "*"));
-    addEventListener("load", () => { scrollTo(at[0], at[1]); parts(); draw(); setTimeout(() => { parts(); draw(); }, 800); });
+    addEventListener("load", () => { document.documentElement.append(ui); scrollTo(at[0], at[1]); parts(); drawChosen(); drawAll(); setTimeout(() => { parts(); drawChosen(); drawAll(); }, 800); });
   }
   function previewDoc(page, original = showOriginal, live = true) {
     const text = (f) => original ? f.text : recolour(f);
@@ -245,7 +335,7 @@
     });
     h = inHead(h, loose("css").map((f) => style(text(f))).join(""));
     if (!original) { const extra = [appRules(), pageRules(page?.name)].filter(Boolean).join("\n"); if (extra) h = before(h, "</body>", style(extra)); }
-    return before(h, "</body>", later.join("") + loose("js").map((f) => script(text(f))).join("") + (live ? script(`(${helper})(${painting}, ${JSON.stringify(scroll)}, ${JSON.stringify(bucketCursor())}, ${JSON.stringify(window.Dock?.probes() || [])}, ${L.boxes !== false}, ${JSON.stringify(boxChain[boxAt]?.sel || "")})`) : ""));
+    return before(h, "</body>", later.join("") + loose("js").map((f) => script(text(f))).join("") + (live ? script(`(${helper})(${painting}, ${JSON.stringify(scroll)}, ${JSON.stringify(bucketCursor())}, ${JSON.stringify(window.Dock?.probes() || [])}, ${JSON.stringify(boxMode())}, ${JSON.stringify(boxChain[boxAt] ? { sel: boxChain[boxAt].sel, zone: boxAt ? "" : boxZone } : null)})`) : ""));
   }
   // Files as downloaded: your own names and folders, with the new colours.
   function outputs() {
@@ -418,6 +508,13 @@
   }
   let pageParts = [], pageFound = [];
   const safeSelector = (s) => typeof s === "string" && s.length <= 600 && !/[{}<;@]/.test(s);
+  // One property of one element. The row's value pattern (like "2px solid {c}") adds a border or shadow that was not there.
+  function setBox(row, color) {
+    const page = current()?.name || "", b = boxChain[boxAt]; remember();
+    L.over = L.over.filter((o) => !(o.page === page && o.sel === row.sel && o.prop === row.prop));
+    if (color) L.over.push({ page, sel: row.sel, prop: row.prop, color: color.toUpperCase(), value: row.value ? row.value.replace("{c}", color.toUpperCase()) : undefined, label: `${b ? b.name.replace(/ “.*/, "") + " · " : ""}${row.label}` });
+    showOriginal = false; refresh();
+  }
   function override(page, sel, prop) {
     remember(); L.over = L.over.filter((o) => !(o.page === page && o.sel === sel && o.prop === prop)); L.over.push({ page, sel, prop, color: S.bucket }); showOriginal = false; refresh();
   }
@@ -428,10 +525,14 @@
       if (S.page === "lab") fillParts();
       if (Array.isArray(e.data.found)) { const next = e.data.found.filter((x) => typeof x === "string"); if (next.join() !== pageFound.join()) { pageFound = next; window.Dock?.found(); } }
     }
-    if (e.data.pl === "box" && Array.isArray(e.data.chain)) {
-      boxChain = e.data.chain.filter((b) => b && safeSelector(b.sel) && typeof b.name === "string").slice(0, 12).map((b) => ({ sel: b.sel, kind: b.kind === "text" ? "text" : "box", name: String(b.name).slice(0, 80),
-        bg: /^#[0-9A-F]{6}$/.test(b.bg) ? b.bg : "", color: /^#[0-9A-F]{6}$/.test(b.color) ? b.color : "", border: /^#[0-9A-F]{6}$/.test(b.border) ? b.border : "", page: current()?.name || "" }));
-      boxAt = 0; window.Dock?.pickBox();
+    if ((e.data.pl === "box" || e.data.pl === "boxdrop") && Array.isArray(e.data.chain)) {
+      const chain = cleanChain(e.data.chain); if (!chain.length) return;
+      boxChain = chain; boxAt = 0; boxZone = ZONE.test(e.data.zone) ? e.data.zone : "";
+      if (e.data.pl === "box") window.Dock?.pickBox(true);
+      else if (/^#[0-9a-f]{6}$/i.test(e.data.color)) {
+        const row = rowFor(boxRows(chain[0], boxZone), boxZone), c = e.data.color.toUpperCase();
+        window.Dock?.pickBox(false); setBucket(c); setBox(row, c); toast(`${row.label}: ${Book.info(c).name} ${c}`);
+      }
     }
     if (e.data.pl === "scroll") scroll = [Number(e.data.x) || 0, Number(e.data.y) || 0];
     if (e.data.pl === "nav" && typeof e.data.href === "string") {
@@ -508,10 +609,18 @@
     isSample: () => !!L.sample,
     // ----- Dotted boxes -----
     boxesOn: () => L.boxes !== false,
-    showBoxes(on) { L.boxes = !!on; save(); if (!on) { boxChain = []; } frame.contentWindow?.postMessage({ pl: "boxes", on: !!on }, "*"); frame.contentWindow?.postMessage({ pl: "choose", sel: "" }, "*"); },
+    boxMode,
+    setBoxMode(m) { L.boxes = m === "off" ? false : m === "all" ? "all" : true; save(); if (m === "off") boxChain = []; frame.contentWindow?.postMessage({ pl: "boxes", mode: boxMode() }, "*"); if (m === "off") frame.contentWindow?.postMessage({ pl: "choose", sel: "" }, "*"); },
+    showBoxes(on) { window.Lab.setBoxMode(on ? "hover" : "off"); },
+    boxZone: () => (boxAt ? "" : boxZone),
+    boxRows: (b) => boxRows(b, boxAt ? "" : boxZone),
+    setBox: (row, color) => setBox(row, color),
+    // Everything painted on this page, newest first, so you can see and remove each change.
+    changes: () => L.over.map((o, i) => ({ o, i })).filter(({ o }) => !o.page || o.page === (current()?.name || "")).reverse().map(({ o, i }) => ({ label: o.label || o.fid || o.sel, where: o.page ? "this page" : "whole app", color: o.color,
+      remove() { remember(); L.over.splice(i, 1); refresh(); } })),
     box: () => (boxChain[boxAt] && boxChain[boxAt].page === (current()?.name || "") ? boxChain[boxAt] : null),
-    boxBigger() { if (boxAt < boxChain.length - 1) boxAt++; frame.contentWindow?.postMessage({ pl: "choose", sel: boxChain[boxAt].sel }, "*"); },
-    boxSmaller() { if (boxAt > 0) boxAt--; frame.contentWindow?.postMessage({ pl: "choose", sel: boxChain[boxAt].sel }, "*"); },
+    boxBigger() { if (boxAt < boxChain.length - 1) boxAt++; frame.contentWindow?.postMessage({ pl: "choose", sel: boxChain[boxAt].sel, zone: boxAt ? "" : boxZone }, "*"); },
+    boxSmaller() { if (boxAt > 0) boxAt--; frame.contentWindow?.postMessage({ pl: "choose", sel: boxChain[boxAt].sel, zone: boxAt ? "" : boxZone }, "*"); },
     boxDone() { boxChain = []; boxAt = 0; frame.contentWindow?.postMessage({ pl: "choose", sel: "" }, "*"); },
     // One colour on one box only. "inside" text reaches every word inside the box.
     boxColour(sel, prop) { return L.over.find((o) => o.page === (current()?.name || "") && o.sel === sel && o.prop === prop)?.color; },
@@ -557,5 +666,6 @@
   $("lab-reset").after(Object.assign(document.createElement("span"), { className: "spacer" }), $("lab-sample"), $("lab-clear"));
   // The old three-page "Atelier" sample, saved by an earlier version, is swapped for the new one.
   const oldSample = L.files.length && L.files.every((f) => ["index.html", "shop.html", "about.html", "style.css", "script.js"].includes(f.name)) && /<nav><b>Atelier<\/b>/.test(file("index.html")?.text || "");
+  if (L.sample && window.SAMPLE_APP) L.files = window.SAMPLE_APP.map((f) => ({ ...f }));
   if (!L.files.length || oldSample) loadSample(); else refresh();
 })();

@@ -29,6 +29,11 @@ ${body}
 </body>
 </html>
 `;
+  // Pictures and a video drawn as SVG, so the sample needs no extra files.
+  const svg = (w, h, body) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${body}</svg>`);
+  const board = svg(640, 400, `<rect width="640" height="400" fill="#eef1fb"/><rect x="30" y="30" width="180" height="340" rx="16" fill="#ffffff"/><rect x="230" y="30" width="180" height="340" rx="16" fill="#ffffff"/><rect x="430" y="30" width="180" height="340" rx="16" fill="#ffffff"/>${[0, 1, 2].map((c) => [0, 1, 2].map((r) => `<rect x="${46 + c * 200}" y="${74 + r * 96}" width="148" height="78" rx="10" fill="${["#dbe4ff", "#fff3d6", "#e3f6e8"][(c + r) % 3]}"/>`).join("")).join("")}<rect x="46" y="44" width="90" height="14" rx="7" fill="#3b5bdb"/><rect x="246" y="44" width="90" height="14" rx="7" fill="#f59f00"/><rect x="446" y="44" width="90" height="14" rx="7" fill="#2f9e44"/>`);
+  const poster = svg(640, 360, `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b5bdb"/><stop offset="1" stop-color="#151922"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><circle cx="320" cy="180" r="46" fill="#ffffff" opacity=".92"/><path d="M306 156 L344 180 L306 204 Z" fill="#3b5bdb"/><text x="32" y="322" font-family="sans-serif" font-size="24" font-weight="700" fill="#ffffff">Lumen · 2 minute tour</text>`);
+  const avatar = (i, c) => svg(80, 80, `<rect width="80" height="80" rx="40" fill="${c}"/><circle cx="40" cy="32" r="14" fill="#ffffff" opacity=".9"/><path d="M14 70 Q40 40 66 70" fill="#ffffff" opacity=".9"/>`);
   const home = `    <section class="hero">
       <div>
         <span class="badge">New · Version 2.0</span>
@@ -58,9 +63,13 @@ ${body}
         <article class="card"><span class="icon">☺</span><h3>Team</h3><p>Share boards, leave comments and see who is doing what.</p><a href="#">Learn more →</a></article>
       </div>
     </section>
+    <section class="media-row">
+      <figure class="shot"><img src="${board}" alt="Board view"><figcaption>The board view</figcaption></figure>
+      <figure class="shot"><video controls preload="none" poster="${poster}" aria-label="Product tour"></video><figcaption>Watch the two-minute tour</figcaption></figure>
+    </section>
     <section class="quote">
       <blockquote>“We moved our whole studio to Lumen in a weekend. It is the first tool everyone actually likes.”</blockquote>
-      <div class="person"><span class="avatar">AK</span><div><b>Amna Khan</b><small>Founder, Northwind Studio</small></div></div>
+      <div class="person"><img class="face" src="${avatar(1, "#f59f00")}" alt="Amna Khan"><div><b>Amna Khan</b><small>Founder, Northwind Studio</small></div></div>
     </section>
     <section>
       <h2>Simple pricing</h2>
@@ -178,6 +187,11 @@ section { padding: 56px 0; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
 .icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #e8edff; color: #3b5bdb; font-size: 20px; margin-bottom: 14px; }
 
+.media-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding-top: 0; }
+.shot { margin: 0; background: #ffffff; border: 1px solid #e7e5df; border-radius: 16px; padding: 12px; }
+.shot img, .shot video { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; background: #151922; }
+.shot figcaption { padding: 10px 4px 2px; color: #5b6170; font-size: 14px; }
+.face { width: 44px; height: 44px; border-radius: 50%; }
 .quote { text-align: center; max-width: 760px; margin: 0 auto; }
 blockquote { font-size: 24px; color: #151922; margin: 0 0 20px; font-style: italic; }
 .person { display: inline-flex; gap: 12px; align-items: center; text-align: left; }
@@ -251,7 +265,7 @@ details p { margin: 10px 0 0; }
   .topbar { padding: 12px 18px; gap: 14px; flex-wrap: wrap; }
   .topbar nav { order: 3; width: 100%; overflow-x: auto; }
   h1 { font-size: 34px; }
-  .hero, .grid-2, .grid-3, .dash, .footer { grid-template-columns: 1fr; }
+  .hero, .grid-2, .grid-3, .dash, .footer, .media-row { grid-template-columns: 1fr; }
   .grid-4, .stats { grid-template-columns: repeat(2, 1fr); }
   .newsletter, .inline-form { flex-direction: column; align-items: stretch; }
   .inline-form input { width: 100%; }

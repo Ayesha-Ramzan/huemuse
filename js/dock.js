@@ -94,12 +94,9 @@
     };
     const b = inLab() && window.Lab.box();
     if (b) {
-      const inside = `${b.sel}, ${b.sel} *`, rows = b.kind === "text"
-        ? [["Text colour", inside, "color", b.color], ["Highlight behind text", b.sel, "background", b.bg], ["Border", b.sel, "border-color", b.border]]
-        : [["Background", b.sel, "background", b.bg], ["All text inside", inside, "color", b.color], ["Border", b.sel, "border-color", b.border]];
-      const box = [["Selected: " + b.name, rows.map(([label, sel, prop, was]) => { const now = window.Lab.boxColour(sel, prop);
-        return { name: label, now: now || was || "", changed: !!now, set: (hex) => { window.Lab.boxSet(sel, prop, hex); render(); }, clear: () => { window.Lab.boxSet(sel, prop, null); render(); } }; })]];
-      return box;
+      const rows = window.Lab.boxRows(b);
+      return [["Selected: " + b.name, rows.map((r) => { const now = window.Lab.boxColour(r.sel, r.prop);
+        return { name: r.label, now: now || r.was || "", changed: !!now, set: (hex) => { window.Lab.setBox(r, hex); render(); }, clear: () => { window.Lab.setBox(r, null); render(); } }; })]];
     }
     if (inLab()) return Object.entries(FEATURES).map(([group, list]) => [group, list.filter((f) => window.Lab.has(f[0])).map(feature)]).filter(([, list]) => list.length);
     const effects = S.page === "preview" ? Object.values(FEATURES).flat().filter((f) => EFFECTS.includes(f[0]) && onStage(need(f))).map(feature) : [];
@@ -266,19 +263,28 @@
     tools.querySelector('[data-a="reset"]').onclick = () => { $("reset-paint").disabled = false; $("reset-paint").click(); syncPaintUi(); render(); };
     body.append(tools, note("1. Click a part.  2. Press its 🪣 bucket.  3. Click any colour. The colour goes only into that part."));
     if (inLab() && !window.Lab.hasFiles()) body.append(note("Import your code first, then its parts will show here."));
+    let into = body;
     if (inLab() && window.Lab.hasFiles()) {
       const b = window.Lab.box(), bar = document.createElement("div"); bar.className = "paint-tools box-tools";
-      bar.innerHTML = b ? `<button class="mini-btn" type="button" data-b="up">↑ Bigger box</button><button class="mini-btn" type="button" data-b="down">↓ Smaller</button><button class="mini-btn" type="button" data-b="done">✕ Done</button>`
-        : `<button class="mini-btn" type="button" data-b="toggle" aria-pressed="${window.Lab.boxesOn()}">${window.Lab.boxesOn() ? "Hide boxes" : "Show dotted boxes"}</button>`;
+      if (b) bar.innerHTML = `<button class="mini-btn" type="button" data-b="up">↑ Bigger box</button><button class="mini-btn" type="button" data-b="down">↓ Smaller</button><button class="mini-btn" type="button" data-b="done">✕ Done</button>`;
+      else bar.innerHTML = [["hover", "Hover editing"], ["all", "Show all boxes"], ["off", "Off"]].map(([m, l]) => `<button class="mini-btn" type="button" data-m="${m}" aria-pressed="${window.Lab.boxMode() === m}">${l}</button>`).join("");
       bar.querySelector('[data-b="up"]')?.addEventListener("click", () => { window.Lab.boxBigger(); armFirst(); });
       bar.querySelector('[data-b="down"]')?.addEventListener("click", () => { window.Lab.boxSmaller(); armFirst(); });
       bar.querySelector('[data-b="done"]')?.addEventListener("click", () => { window.Lab.boxDone(); picked = ""; armed = false; render(); });
-      bar.querySelector('[data-b="toggle"]')?.addEventListener("click", () => { window.Lab.showBoxes(!window.Lab.boxesOn()); render(); });
+      bar.querySelectorAll("[data-m]").forEach((x) => { x.onclick = () => { window.Lab.setBoxMode(x.dataset.m); render(); }; });
       body.append(bar);
-      if (!b && window.Lab.boxesOn()) body.append(note("Click any dotted box on your page. Gold dashed boxes are sections, blue dotted boxes are text. Then press a bucket and click a colour: only that box changes."));
+      if (!b) {
+        body.append(note(window.Lab.boxMode() === "off" ? "Editing is off: links on your page work normally." : "Move over your page: each element and each side of its border shows its own dotted zone. Click one, or drag the 🪣 bucket from R Colors onto it. Ctrl+click opens a link."));
+        const list = window.Lab.changes(); body.append(heading(`Changes on this page (${list.length})`));
+        if (!list.length) body.append(note("Nothing changed yet."));
+        list.forEach((c) => { const r = document.createElement("div"); r.className = "feat on";
+          r.innerHTML = `<i style="background:${c.color}"></i><span><b>${esc(c.label)}</b><small>${esc(Book.info(c.color).name)} · ${c.color} · ${c.where}</small></span><button type="button" aria-label="Remove">✕</button>`;
+          r.querySelector("button").onclick = () => { c.remove(); render(); }; body.append(r); });
+        into = document.createElement("details"); into.className = "app-feats"; into.innerHTML = "<summary>Whole-app features (all pages at once)</summary>"; body.append(into);
+      }
     }
     items().forEach(([group, list]) => {
-      body.append(heading(group));
+      into.append(heading(group));
       list.forEach((item) => {
         const shown = item.now || item.preview, sel = item.name === picked, wait = sel && armed;
         const row = document.createElement("div"); row.className = "feat" + (item.changed ? " on" : "") + (sel ? " picked" : "") + (wait ? " armed" : ""); row.tabIndex = 0;
@@ -290,7 +296,7 @@
         row.oncontextmenu = (e) => colourMenu(e, item);
         row.ondragover = (e) => e.preventDefault();
         row.ondrop = (e) => { e.preventDefault(); const hex = e.dataTransfer.getData("text/plain"); if (/^#[0-9a-f]{6}$/i.test(hex)) item.set(hex); };
-        body.append(row);
+        into.append(row);
         if (wait) {
           const box = document.createElement("div"); box.className = "part-pick";
           const add = (label, list) => { if (!list.length) return; box.append(Object.assign(document.createElement("small"), { textContent: label })); const r = document.createElement("div");
@@ -301,7 +307,7 @@
           const own = document.createElement("label"); own.className = "mini-btn"; own.innerHTML = `Any colour <input type="color" value="${(shown || "#888888").toLowerCase()}">`;
           own.querySelector("input").onchange = (e) => setBucket(e.target.value);
           box.append(own, note("Or click a colour anywhere: All colours, the Colour Book, a palette…"));
-          body.append(box);
+          into.append(box);
         }
       });
     });
@@ -596,7 +602,13 @@
     reset() { delete own[key()]; paintSheet(); },
     open: show_,
     // A dotted box on My Page was clicked: show its colours and wait for one.
-    pickBox() { if (open !== "paint") show_("paint"); armFirst(); },
+    pickBox(arm = true) {
+      if (open !== "paint") show_("paint");
+      const z = window.Lab.boxZone(), rows = items()[0]?.[1] || [], all = window.Lab.boxRows(window.Lab.box() || {}) || [];
+      const want = all.find((r) => r.id === z) || all.find((r) => r.id === (z === "media" ? "media" : "")) || all[0];
+      picked = want?.label || rows[0]?.name || ""; armed = arm && !!picked; render();
+      setTimeout(() => drawer.querySelector(".feat.picked")?.scrollIntoView({ block: "nearest" }), 60);
+    },
     // A dot or part on a picture/video was clicked: select it and wait for a colour.
     pick(x) {
       const it = items().flatMap(([, list]) => list).find((y) => y.part === x); if (!it) return;
