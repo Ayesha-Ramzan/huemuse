@@ -3,6 +3,8 @@
 <p align="center"><b>Recolour your world.</b><br>
 Find a palette you love, then see it at work on real designs, your pictures, videos, logos and your own code.</p>
 
+<p align="center"><a href="https://recolora.vercel.app"><b>Open the live app → recolora.vercel.app</b></a></p>
+
 <p align="center">
 <img alt="HTML" src="https://img.shields.io/badge/HTML-1F1C18">
 <img alt="CSS" src="https://img.shields.io/badge/CSS-A83E3A">
