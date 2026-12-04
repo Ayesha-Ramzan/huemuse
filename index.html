@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palette Lab</title>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/studio.css">
+</head>
+<body>
+<button class="diamond" id="diamond" type="button">
+  <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 43 14v20L24 45 5 34V14z" fill="none" stroke="#C9A86A" stroke-width="1.5"/><path d="M24 11l11 13-11 13-11-13z" fill="#C9A86A"/><path d="M24 11v26L13 24z" fill="#E9D7AE"/></svg>
+</button>
+
+<nav class="rail" aria-label="Pages">
+  <span class="logo-space"></span>
+  <button class="mode" data-mode="home" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10"/></svg><span>Home</span></button>
+  <button class="mode" data-mode="book" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg><span>Colour Book</span></button>
+  <button class="mode" data-mode="preview" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M3 9h18"/></svg><span>Preview</span></button>
+  <button class="mode" data-mode="image" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.800"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg><span>Image</span></button>
+  <button class="mode" data-mode="video" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg><span>Video</span></button>
+  <button class="mode" data-mode="logo" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 9-9 9-9-9z"/><path d="M12 8l4 4-4 4-4-4z"/></svg><span>Logo</span></button>
+  <button class="mode" data-mode="lab" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>My Page</span></button>
+  <span class="spacer"></span>
+  <button class="import" type="button" data-import="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span>Import</span></button>
+</nav>
+
+<aside aria-label="Palette browser">
+  <div class="side-head">
+    <h1 id="side-title">All palettes</h1>
+    <p id="side-sub"></p>
+    <div class="seg shade" id="shade" role="group" aria-label="Light or dark"><button type="button" data-shade="light">☀ Light</button><button type="button" data-shade="dark">🌙 Dark</button><button type="button" data-shade="either">Either</button></div>
+    <div class="side-tools" id="side-tools" hidden>
+      <input class="search" id="search" type="search" aria-label="Search">
+      <div class="chips" id="chips" role="group" aria-label="Filters"></div>
+    </div>
+  </div>
+  <div class="side-body" id="side-body"></div>
+  <div class="tabs" role="tablist" aria-label="Palette tools">
+    <button role="tab" data-tab="adjust" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Adjust</span></button>
+    <button role="tab" data-tab="all" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>All palettes</span></button>
+    <button role="tab" data-tab="colours" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/></svg><span>All colours</span></button>
+    <button role="tab" data-tab="wheel" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg><span>Wheel</span></button>
+    <button role="tab" data-tab="picks" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-4.800-8-11a4.300 4.300 0 0 1 8-2.200A4.300 4.300 0 0 1 20 9c0 6.200-8 11-8 11z"/></svg><span>Favourites</span><em id="pick-count"></em></button>
+  </div>
+</aside>
+
+<main>
+  <div id="view-home" hidden></div>
+
+  <div id="view-book" hidden>
+    <section class="sec book-head">
+      <div class="sec-head"><div class="title"><h3>Colour Book</h3><small id="book-count"></small></div>
+        <span class="seg" role="group" aria-label="Show"><button data-book="colours" aria-pressed="true">Colours</button><button data-book="palettes" aria-pressed="false">Palettes</button></span>
+        <button class="btn sm" id="book-dl">⤓ Download list (CSV)</button></div>
+      <input class="search" id="book-search" type="search" aria-label="Search the book" placeholder="Search by name, number or hex (e.g. coral, C-0120, P-005, #2563eb)">
+      <div class="chips" id="book-chips" role="group" aria-label="Groups"></div>
+      <p class="note">Click any colour to copy it. It also goes into your paint bucket. Names and numbers belong to this app; they are not official Pantone codes.</p>
+    </section>
+    <div id="book-body"></div>
+  </div>
+
+  <header class="sec hero">
+    <div class="sec-head">
+      <div class="title"><h2 id="title">Palette</h2><small id="use"></small></div>
+      <div class="nav-pair"><button class="btn sm" id="prev" aria-label="Previous palette">←</button><button class="btn sm" id="next" aria-label="Next palette">→</button></div>
+      <button class="btn sm like" id="like" aria-pressed="false" title="Like (L)">♥ Like</button>
+      <button class="btn sm primary" data-copy="hex">Copy colours</button>
+      <details class="menu"><summary class="btn sm">Download ▾</summary><div class="pop">
+        <button data-dl="png">PNG colour card</button>
+        <button data-dl="css">CSS file</button>
+        <button data-dl="json">JSON file</button>
+        <button data-copy="comma">Copy as one line</button>
+        <button data-import="colours">⤒ Import colours from a file</button>
+      </div></details>
+      <details class="menu"><summary class="btn sm">More ▾</summary><div class="pop">
+        <button id="more" title="M">↻ Show similar palettes</button>
+        <button id="swap">⇄ Swap primary and accent</button>
+        <button id="pin" aria-pressed="false">📌 Compare</button>
+        <button id="skip" title="S">✕ Skip this palette</button>
+      </div></details>
+    </div>
+    <div class="swatches" id="swatches"></div>
+    <div class="orig" id="orig" hidden></div>
+    <div class="variants" id="variants" hidden></div>
+    <p class="why" id="why"></p>
+  </header>
+
+  <div id="view-studio">
+    <section class="sec">
+      <div class="sec-head"><div class="title"><h3 id="stage-title">Preview &amp; paint</h3><small id="stage-sub">See the palette on a real design</small></div>
+        <div class="views" role="group" aria-label="Preview">
+          <button class="chip" data-view="website">Website app</button>
+          <button class="chip" data-view="landing">Landing page</button>
+          <button class="chip" data-view="mobile">Mobile app</button>
+          <button class="chip" data-view="thumbnail">Thumbnail</button>
+        </div>
+        <button class="btn sm" id="compare-toggle" aria-pressed="false">Compare pinned (0)</button></div>
+      <div id="slot-studio"><div class="bucket empty" id="bucket" role="region" aria-label="Paint bucket">
+    <button class="bswatch" id="bswatch" aria-label="Bucket colour (click to copy)"></button>
+    <span class="hint" id="bhint" aria-live="polite">Pick a colour</span>
+    <label class="pick" title="Choose any colour">Custom <input type="color" id="custom-color" aria-label="Pick any colour"></label>
+    <div class="seg" role="group" aria-label="Paint mode"><button id="mode-fill" aria-pressed="true">Fill</button><button id="mode-text" aria-pressed="false">Text</button></div>
+    <button class="btn sm when-full" id="copy-bucket">Copy</button>
+    <button class="btn sm when-full" id="drop-bucket" title="Put the bucket down (Esc)"aria-label="Empty the bucket">✕</button>
+    <button class="btn sm" id="undo">Undo</button>
+    <button class="btn sm" id="reset-paint">Reset</button>
+    <div class="part-row"><select id="apply-to" aria-label="Part to paint" title="Paint a part"></select><button class="btn sm primary" id="apply-btn">🪣 Paint part</button></div>
+  </div></div>
+      <div class="stage" id="stage"></div>
+      <div class="compare" id="compare" hidden></div>
+    </section>
+    <section class="sec" id="check-sec">
+      <div class="sec-head"><div class="title"><h3>Check &amp; export</h3><small>Open only what you need</small></div></div>
+      <details class="fold"><summary>Readability check <em id="check-status"></em></summary>
+        <div id="checks"></div>
+        <div class="fold-foot"><p class="note">Text needs 4.5:1, buttons and borders need 3:1.</p><button class="btn sm" id="fix-all">Fix all</button></div>
+      </details>
+      <details class="fold"><summary>Export code</summary>
+        <div class="export-row" role="group" aria-label="Export format">
+          <button class="chip" data-fmt="css" aria-pressed="true">CSS variables</button>
+          <button class="chip" data-fmt="tailwind">Tailwind</button>
+          <button class="chip" data-fmt="json">JSON</button>
+          <button class="chip" data-fmt="hex">Hex list</button>
+          <button class="chip" data-fmt="mix">My painted mix</button>
+          <span class="spacer"></span>
+          <button class="btn sm" id="copy-export">Copy</button><button class="btn sm" id="dl-export">⤓ Download</button>
+        </div>
+        <pre class="code" id="code"></pre>
+      </details>
+    </section>
+  </div>
+
+  <div id="view-lab" hidden>
+    <section class="sec lab-bar">
+      <div class="bar-row"><b>Import</b>
+        <button class="btn sm" data-imp="html">⤒ HTML</button>
+        <button class="btn sm" data-imp="css">⤒ CSS</button>
+        <button class="btn sm" data-imp="js">⤒ JS</button>
+        <button class="btn sm" data-imp="all">⤒ Many code files</button>
+        <button class="btn sm" data-imp="folder">⤒ Whole folder</button>
+        <span class="spacer"></span>
+        <button class="btn sm" id="lab-sample">Try a sample</button>
+        <button class="btn sm" id="lab-clear">Clear</button>
+      </div>
+      <div class="bar-row"><b>Download</b>
+        <button class="btn sm" data-dlk="html">⤓ HTML</button>
+        <button class="btn sm" data-dlk="css">⤓ CSS</button>
+        <button class="btn sm" data-dlk="js">⤓ JS</button>
+        <button class="btn sm primary" id="lab-zip">⤓ Whole app (.zip)</button>
+        <span class="spacer"></span>
+        <button class="btn sm" id="lab-copy-colours">Copy colours</button>
+        <button class="btn sm" id="lab-dl-colours">⤓ Colours</button>
+      </div>
+      <div class="bar-row"><b>Colours</b>
+        <div class="lab-pal" id="lab-pal"></div>
+        <button class="btn sm primary" id="lab-apply">Apply palette</button>
+        <button class="btn sm" id="lab-reset">Original colours</button>
+      </div>
+      <p class="note">Click a <b>palette</b> in the side panel to recolour your whole app. Click a <b>single colour</b>, then a part of the page, to paint just that part. Your real files never change.</p>
+    </section>
+
+    <section class="sec lab-view" id="lab-view">
+      <div id="slot-lab"></div>
+      <div class="view-bar">
+        <div class="page-tabs" id="lab-pages" role="group" aria-label="Pages in your app"></div>
+        <button class="btn sm" id="lab-all" aria-pressed="false">▦ All pages</button>
+        <span class="seg" role="group" aria-label="Preview version"><button id="lab-edited" aria-pressed="true">My colours</button><button id="lab-original" aria-pressed="false">Original</button></span>
+        <span class="seg" role="group" aria-label="Preview width"><button data-w="100%" aria-pressed="true">Desktop</button><button data-w="390px" aria-pressed="false">Mobile</button></span>
+        <button class="btn sm" id="lab-paint" aria-pressed="false">🪣 Paint</button>
+        <button class="btn sm" id="lab-full" aria-pressed="false">⛶ Full screen</button>
+      </div>
+      <div class="frame-wrap" id="lab-wrap">
+        <iframe id="lab-frame" title="Your page preview" sandbox="allow-scripts"></iframe>
+        <div class="empty" id="lab-empty"><div><b>Add your app to begin</b><p>Import the HTML, CSS and JS of your website or app.</p>
+          <div class="mid-row"><button class="btn primary" data-imp="folder">⤒ Import full folder</button><button class="btn" data-imp="html">⤒ HTML</button><button class="btn" data-imp="css">⤒ CSS</button><button class="btn" data-imp="js">⤒ JS</button></div>
+          <div class="mid-row"><button class="btn sm" type="button" onclick="document.getElementById('lab-sample').click()">Try a sample</button></div></div></div>
+      </div>
+      <div class="all-pages" id="lab-grid" hidden></div>
+    </section>
+
+    <details class="sec fold-sec" id="lab-colour-box"><summary>Colours in your files <em id="lab-count"></em></summary>
+      <div class="found" id="lab-colours"></div>
+      <div id="lab-overrides"></div>
+    </details>
+    <details class="sec fold-sec"><summary>Edit or paste code</summary>
+      <div class="bar-row">
+        <select id="lab-file" aria-label="File"></select>
+        <button class="btn sm" id="lab-save">Save changes</button>
+        <button class="btn sm" id="lab-copy-code">Copy code</button>
+        <button class="btn sm" id="lab-dl-file">⤓ This file</button>
+        <button class="btn sm" id="lab-remove">Remove file</button>
+      </div>
+      <textarea id="lab-code" spellcheck="false" aria-label="Code" placeholder="Paste code here, then press Save changes"></textarea>
+    </details>
+    <input type="file" id="lab-input" hidden>
+  </div>
+</main>
+<input type="file" id="import-input" multiple hidden>
+<div class="side-grip" id="side-grip" role="separator" aria-orientation="vertical" aria-label="Resize side panel" tabindex="0"></div>
+<button class="side-toggle" id="side-toggle"></button>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- Preview templates. Every paintable part has data-part (its name in the bucket menu). -->
+<template id="tpl-website">
+  <div class="pv web" data-part="Page background">
+    <div class="w-side" data-part="Sidebar">
+      <b data-part="Logo">YourApp</b>
+      <span class="on" data-part="Active menu item">Dashboard</span><span data-part="Menu items">Projects</span><span data-part="Menu items">Messages</span><span data-part="Menu items">Settings</span>
+    </div>
+    <div class="w-main">
+      <h3 data-part="Heading">Good morning, creator</h3>
+      <p class="muted" data-part="Body text">A live preview of your palette. Click a part with the bucket to repaint it.</p>
+      <div class="row">
+        <button class="b-pri" data-part="Primary button" tabindex="-1">Primary</button>
+        <button class="b-acc" data-part="Accent button" tabindex="-1">Accent</button>
+        <button class="b-out" data-part="Outline button" tabindex="-1">Outline</button>
+      </div>
+      <div class="cards">
+        <div class="card" data-part="Cards"><span class="tag" data-part="Tags">New</span><h4>Weekly report</h4><p class="muted">Traffic is up 24% since Monday.</p><div class="meter" data-part="Progress track"><i data-part="Progress bar"></i></div></div>
+        <div class="card" data-part="Cards"><span class="tag" data-part="Tags">Tip</span><h4>Check contrast</h4><p class="muted">Small text needs 4.5:1.</p></div>
+      </div>
+      <div class="chat" data-part="Chat box">
+        <div class="bub ai" data-part="Reply bubble">How does this palette feel?</div>
+        <div class="bub me" data-part="Your bubble">Calm and modern. I like it.</div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-landing">
+  <div class="pv land" data-part="Page background">
+    <nav class="l-nav" data-part="Top bar"><b data-part="Logo">Brandname</b><span>Features</span><span>Pricing</span><span>About</span><button class="b-pri" data-part="Primary button" tabindex="-1">Sign up</button></nav>
+    <section class="l-hero" data-part="Hero">
+      <span class="tag" data-part="Tags">New · 2026</span>
+      <h1 data-part="Heading">Make something people <em data-part="Highlight word">love</em></h1>
+      <p class="muted" data-part="Body text">One short line that explains what you do and who it is for.</p>
+      <div class="row"><button class="b-pri" data-part="Primary button" tabindex="-1">Get started</button><button class="b-out" data-part="Outline button" tabindex="-1">See demo</button></div>
+    </section>
+    <div class="l-feats">
+      <div class="card" data-part="Cards"><i class="dot" data-part="Icons"></i><h4>Fast</h4><p class="muted">Loads in under a second.</p></div>
+      <div class="card" data-part="Cards"><i class="dot" data-part="Icons"></i><h4>Simple</h4><p class="muted">No setup, no manuals.</p></div>
+      <div class="card" data-part="Cards"><i class="dot" data-part="Icons"></i><h4>Friendly</h4><p class="muted">Real people answer.</p></div>
+    </div>
+    <footer class="l-foot" data-part="Footer">© Brandname · Privacy · Terms</footer>
+  </div>
+</template>
+
+<template id="tpl-mobile">
+  <div class="pv mob-wrap">
+    <div class="phone" data-part="Page background">
+      <div class="m-head" data-part="Header"><b>Hello, Sam</b><span class="avatar" data-part="Avatar"></span></div>
+      <div class="m-hero" data-part="Hero card"><small>Balance</small><strong>$2,480</strong><button class="b-acc" data-part="Accent button" tabindex="-1">Top up</button></div>
+      <div class="m-list">
+        <div class="card m-item" data-part="List items"><i class="dot" data-part="Icons"></i><span>Groceries</span><b>-$24</b></div>
+        <div class="card m-item" data-part="List items"><i class="dot" data-part="Icons"></i><span>Coffee</span><b>-$4</b></div>
+        <div class="card m-item" data-part="List items"><i class="dot" data-part="Icons"></i><span>Salary</span><b>+$900</b></div>
+      </div>
+      <div class="m-tabs" data-part="Tab bar"><span class="on" data-part="Active tab">Home</span><span>Stats</span><span>Profile</span></div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-thumbnail">
+  <div class="pv thumb" data-part="Thumbnail background">
+    <div class="t-glow"></div>
+    <div class="t-subject"><div class="t-head" data-part="Subject"></div><div class="t-body" data-part="Subject"></div></div>
+    <div class="t-text"><span class="t-badge" data-part="Badge">NEW</span><h2 data-part="Headline">I TRIED THIS <span class="t-hl" data-part="Highlight word">FOR 30 DAYS</span></h2></div>
+    <span class="t-arrow" data-part="Arrow">➜</span>
+    <span class="t-time">12:48</span>
+  </div>
+</template>
+
+<template id="tpl-video">
+  <div class="player">
+    <div class="pv video" data-part="Shadows">
+      <div class="v-scene">
+        <div class="v-sky" data-part="Sky / highlights"></div>
+        <div class="v-sun" data-part="Light source"></div>
+        <i class="v-cloud c1" data-part="Clouds"></i><i class="v-cloud c2" data-part="Clouds"></i>
+        <div class="v-far" data-part="Far mountains"></div>
+        <div class="v-hills" data-part="Midtones"></div>
+        <div class="v-ground" data-part="Ground"></div>
+        <i class="v-boat" data-part="Boat"></i>
+      </div>
+      <div class="v-own" data-ui hidden><video muted loop playsinline></video><canvas aria-label="Your video. Click a colour to replace it."></canvas></div>
+      <div class="v-lower" data-part="Lower third"><b data-part="Lower-third title">Alex Rivera</b><span data-part="Lower-third subtitle">Travel filmmaker</span></div>
+      <p class="v-sub">These colours set the mood of the whole scene.</p>
+      <span class="v-rec">● REC</span>
+    </div>
+    <div class="v-controls" data-ui>
+      <button class="btn sm v-play" type="button">❚❚ Pause</button>
+      <div class="v-time"><i></i></div>
+      <input class="v-seek" type="range" min="0" max="1000" value="0" aria-label="Video position" hidden>
+      <label class="btn sm primary">⤒ Import video<input type="file" accept="video/*" class="v-file" hidden></label>
+      <button class="btn sm v-save" type="button" hidden>⤓ Download video</button>
+      <button class="btn sm v-remove" type="button" hidden>Sample scene</button>
+    </div>
+    <p class="note v-hint" data-ui>Fill the bucket and click the sky, sun, clouds, mountains or titles. Import your own video to replace the colours inside it.</p>
+    <div class="swap" data-ui hidden></div>
+  </div>
+</template>
+
+<template id="tpl-image">
+  <div class="shotter">
+    <div class="i-tools" data-ui>
+      <label class="btn sm primary">⤒ Import image<input type="file" accept="image/*" class="i-file" hidden></label>
+      <button class="btn sm i-save" type="button" hidden>⤓ Download image</button>
+      <button class="btn sm i-remove" type="button" hidden>Remove</button>
+    </div>
+    <div class="pv i-frame" data-part="Frame">
+      <svg class="i-sample" viewBox="110 40 1380 920" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sample picture: an arched window with a vase, bottle and stones">
+        <defs><clipPath id="i-arch"><path d="M470 790V420C470 238 618 90 800 90S1130 238 1130 420V790Z"/></clipPath>
+          <linearGradient id="i-shade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+        <g data-part="Wall" class="s-wall"><rect x="-1500" y="-1500" width="4600" height="4000"/></g>
+        <path class="s-halo" d="M430 790V420C430 216 596 50 800 50S1170 216 1170 420V790" />
+        <g clip-path="url(#i-arch)">
+          <g data-part="Sky" class="s-sky"><rect x="470" y="80" width="660" height="720"/></g>
+          <rect x="470" y="80" width="660" height="500" fill="url(#i-shade)" pointer-events="none"/>
+          <g data-part="Sun" class="s-sun"><circle cx="930" cy="285" r="92"/></g>
+          <g data-part="Far dunes" class="s-far"><path d="M470 590C580 500 660 520 750 570S960 470 1130 540V800H470Z"/></g>
+          <g data-part="Near dunes" class="s-mid"><path d="M470 660C600 600 720 690 860 650S1040 590 1130 630V800H470Z"/></g>
+          <g data-part="Water" class="s-water"><path d="M470 718H1130V800H470Z"/></g>
+          <path class="s-ripple" d="M840 736h180M880 756h110M560 744h130M600 770h200"/>
+        </g>
+        <path class="s-frame" d="M470 790V420C470 238 618 90 800 90S1130 238 1130 420V790Z"/>
+        <g data-part="Table" class="s-table"><rect x="-1500" y="790" width="4600" height="1710"/></g>
+        <rect class="s-edge" x="-1500" y="790" width="4600" height="10"/>
+        <ellipse class="s-shadow" cx="460" cy="852" rx="170" ry="24"/><ellipse class="s-shadow" cx="1195" cy="862" rx="250" ry="28"/>
+        <g transform="translate(110 0)"><g class="s-stems"><path class="stem" d="M330 640Q250 420 120 250"/><path class="stem" d="M335 640Q330 390 430 150"/><path class="stem" d="M340 645Q420 470 560 380"/></g>
+        <g data-part="Leaves" class="s-leaf"><path transform="translate(312 594) rotate(-164)" d="M0 0C27 -25.170212765957448 66 -25.170212765957448 88.57446808510637 0C66 25.170212765957448 27 25.170212765957448 0 0Z"/><path transform="translate(294 549) rotate(-61)" d="M0 0C26 -24.340425531914896 64 -24.340425531914896 85.14893617021276 0C64 24.340425531914896 26 24.340425531914896 0 0Z"/><path transform="translate(274 505) rotate(-167)" d="M0 0C25 -23.51063829787234 61 -23.51063829787234 81.72340425531915 0C61 23.51063829787234 25 23.51063829787234 0 0Z"/><path transform="translate(253 462) rotate(-65)" d="M0 0C23 -22.680851063829788 59 -22.680851063829788 78.29787234042553 0C59 22.680851063829788 23 22.680851063829788 0 0Z"/><path transform="translate(231 420) rotate(-171)" d="M0 0C22 -21.851063829787236 56 -21.851063829787236 74.87234042553192 0C56 21.851063829787236 22 21.851063829787236 0 0Z"/><path transform="translate(208 380) rotate(-69)" d="M0 0C21 -21.02127659574468 54 -21.02127659574468 71.4468085106383 0C54 21.02127659574468 21 21.02127659574468 0 0Z"/><path transform="translate(183 340) rotate(-175)" d="M0 0C20 -20.19148936170213 51 -20.19148936170213 68.02127659574468 0C51 20.19148936170213 20 20.19148936170213 0 0Z"/><path transform="translate(158 302) rotate(-73)" d="M0 0C19 -19.361702127659576 48 -19.361702127659576 64.59574468085107 0C48 19.361702127659576 19 19.361702127659576 0 0Z"/><path transform="translate(131 265) rotate(-179)" d="M0 0C18 -18.531914893617024 46 -18.531914893617024 61.17021276595746 0C46 18.531914893617024 18 18.531914893617024 0 0Z"/><path transform="translate(120 250) rotate(-127)" d="M0 0C17 -18.2 41 -18.2 55.199999999999996 0C41 18.2 17 18.2 0 0Z"/><path transform="translate(335 592) rotate(-141)" d="M0 0C24 -23.307692307692307 61 -23.307692307692307 81.17307692307692 0C61 23.307692307692307 24 23.307692307692307 0 0Z"/><path transform="translate(337 544) rotate(-34)" d="M0 0C24 -22.615384615384613 59 -22.615384615384613 78.34615384615385 0C59 22.615384615384613 24 22.615384615384613 0 0Z"/><path transform="translate(341 497) rotate(-136)" d="M0 0C23 -21.923076923076923 57 -21.923076923076923 75.51923076923077 0C57 21.923076923076923 23 21.923076923076923 0 0Z"/><path transform="translate(347 449) rotate(-30)" d="M0 0C22 -21.23076923076923 55 -21.23076923076923 72.6923076923077 0C55 21.23076923076923 22 21.23076923076923 0 0Z"/><path transform="translate(354 402) rotate(-131)" d="M0 0C21 -20.53846153846154 52 -20.53846153846154 69.86538461538461 0C52 20.53846153846154 21 20.53846153846154 0 0Z"/><path transform="translate(364 355) rotate(-25)" d="M0 0C20 -19.846153846153847 50 -19.846153846153847 67.03846153846155 0C50 19.846153846153847 20 19.846153846153847 0 0Z"/><path transform="translate(376 308) rotate(-127)" d="M0 0C19 -19.153846153846153 48 -19.153846153846153 64.21153846153847 0C48 19.153846153846153 19 19.153846153846153 0 0Z"/><path transform="translate(389 261) rotate(-21)" d="M0 0C18 -18.461538461538463 46 -18.461538461538463 61.38461538461539 0C46 18.461538461538463 18 18.461538461538463 0 0Z"/><path transform="translate(405 215) rotate(-122)" d="M0 0C18 -17.76923076923077 44 -17.76923076923077 58.55769230769231 0C44 17.76923076923077 18 17.76923076923077 0 0Z"/><path transform="translate(422 168) rotate(-16)" d="M0 0C17 -17.076923076923077 42 -17.076923076923077 55.73076923076924 0C42 17.076923076923077 17 17.076923076923077 0 0Z"/><path transform="translate(430 150) rotate(-67)" d="M0 0C15 -16.799999999999997 38 -16.799999999999997 50.4 0C38 16.799999999999997 15 16.799999999999997 0 0Z"/><path transform="translate(366 592) rotate(-113)" d="M0 0C20 -19.0625 50 -19.0625 66.171875 0C50 19.0625 20 19.0625 0 0Z"/><path transform="translate(396 544) rotate(-4)" d="M0 0C19 -18.125 47 -18.125 62.34375 0C47 18.125 19 18.125 0 0Z"/><path transform="translate(428 500) rotate(-103)" d="M0 0C18 -17.1875 44 -17.1875 58.515625 0C44 17.1875 18 17.1875 0 0Z"/><path transform="translate(463 459) rotate(6)" d="M0 0C16 -16.25 41 -16.25 54.6875 0C41 16.25 16 16.25 0 0Z"/><path transform="translate(502 423) rotate(-93)" d="M0 0C15 -15.3125 38 -15.3125 50.859375 0C38 15.3125 15 15.3125 0 0Z"/><path transform="translate(543 392) rotate(17)" d="M0 0C14 -14.375 35 -14.375 47.03125 0C35 14.375 14 14.375 0 0Z"/><path transform="translate(560 380) rotate(-33)" d="M0 0C13 -14.0 32 -14.0 42.0 0C32 14.0 13 14.0 0 0Z"/></g>
+        <g data-part="Berries" class="s-berry"><circle cx="452" cy="138" r="13"/><circle cx="480" cy="168" r="9"/><circle cx="424" cy="118" r="8"/><circle cx="104" cy="232" r="12"/><circle cx="132" cy="205" r="8"/><circle cx="578" cy="372" r="11"/><circle cx="598" cy="398" r="7"/></g>
+        <g data-part="Vase" class="s-vase"><path d="M296 622h82c-6 34 6 48 34 74 34 33 44 62 36 94-9 40-45 62-111 62s-102-22-111-62c-8-32 2-61 36-94 28-26 40-40 34-74Z"/></g>
+        <path class="s-shine" d="M268 722c-22 26-30 52-24 78"/>
+        </g>
+        <g transform="translate(-90 0)"><g data-part="Plinth" class="s-plinth"><path d="M1120 735h230v125h-230Z"/><ellipse cx="1235" cy="735" rx="115" ry="20"/><ellipse cx="1235" cy="860" rx="115" ry="20"/></g>
+        <g data-part="Bottle" class="s-bottle"><rect x="1170" y="545" width="130" height="190" rx="30"/></g>
+        <g data-part="Bottle cap" class="s-cap"><rect x="1208" y="508" width="54" height="40" rx="9"/><circle cx="1235" cy="486" r="27"/></g>
+        <g data-part="Label" class="s-label"><rect x="1193" y="612" width="84" height="66" rx="8"/></g>
+        <path class="s-shine" d="M1188 572v140"/>
+        <g data-part="Stone" class="s-stone"><circle cx="1425" cy="800" r="62"/></g>
+        <g data-part="Pebble" class="s-pebble"><ellipse cx="1075" cy="872" rx="58" ry="30"/></g>
+      </g>
+      </svg>
+      <div class="i-empty" data-ui><span>Sample picture. Import yours, or drop it here.</span></div>
+      <div class="i-own" data-ui hidden><canvas aria-label="Your image. Click a colour to replace it."></canvas></div>
+    </div>
+    <div class="swap" data-ui hidden></div>
+  </div>
+</template>
+
+<template id="tpl-brand">
+  <div class="pv brand" data-part="Page background">
+    <div class="br-tools" data-ui>
+      <label class="btn sm primary">⤒ Import my logo<input type="file" accept="image/*" class="br-file" hidden></label>
+      <button class="btn sm br-own" type="button" data-own="colours">Get colours</button>
+      <button class="btn sm br-own" type="button" data-own="mono">One colour</button>
+      <button class="btn sm br-own" type="button" data-own="remove">Sample logo</button>
+      <div class="seg br-sample" role="group" aria-label="Logo style"><button type="button" data-logo="crest">Crest</button><button type="button" data-logo="gem">Gem</button><button type="button" data-logo="orbit">Orbit</button></div>
+      <input class="br-name" maxlength="18" aria-label="Brand name" placeholder="Brand name">
+      <input class="br-tag" maxlength="30" aria-label="Tagline" placeholder="Tagline">
+      <button class="btn sm br-sample" type="button" data-logodl="svg">⤓ SVG</button>
+      <button class="btn sm" type="button" data-logodl="png">⤓ PNG</button>
+    </div>
+    <div class="br-logo"></div>
+    <div class="br-card" data-part="Business card front"><b>Alex Rivera</b><span class="muted">Founder</span><i class="br-line" data-part="Accent line"></i><small class="br-mail">hello@brandname.com</small></div>
+    <div class="br-card br-back" data-part="Business card back"><div class="br-mini"></div></div>
+  </div>
+</template>
+
+<script src="js/color.js"></script>
+<script src="js/data.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/adjust.js"></script>
+<script src="js/recolor.js"></script>
+<script src="js/book.js"></script>
+<script src="js/app.js"></script>
+<script src="js/practice.js"></script>
+<script src="js/tray.js"></script>
+<script src="js/dock.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>
