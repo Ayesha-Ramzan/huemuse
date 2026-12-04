@@ -38,8 +38,8 @@ Find a palette you love, then see it at work on real designs, your pictures, vid
 No installation and no build step.
 
 ```bash
-git clone https://github.com/Ayesha-Ramzan/palette-lab.git
-cd palette-lab
+git clone https://github.com/Ayesha-Ramzan/huemuse.git
+cd huemuse
 ```
 
 Then open `index.html` in a modern browser (tested in Google Chrome).
