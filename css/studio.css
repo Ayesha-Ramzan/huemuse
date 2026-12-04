@@ -837,3 +837,27 @@ body[data-page="home"] main { padding:16px 18px 32px; }
   body[data-page="lab"] .rc-pop { position:fixed; top:auto; right:auto; left:8px; bottom:122px; z-index:31; max-height:60vh; overflow:auto; }
 }
 @media (max-width:620px) { #stage .i-empty .btn, #stage .i-empty .mid-import { white-space:nowrap !important; } }
+
+/* ---------- Fonts page ---------- */
+body[data-page="fonts"], html body.nav-closed[data-page="fonts"] { grid-template-columns:86px minmax(0,1fr); }
+body[data-page="fonts"] aside, body[data-page="fonts"] .side-grip, body[data-page="fonts"] .side-toggle, body[data-page="fonts"] .dock, body[data-page="fonts"] .drawer { display:none; }
+html body.nav-closed[data-page="fonts"] { grid-template-columns:minmax(0,1fr); }
+body[data-page="fonts"] main { padding:20px 24px 48px; }
+#view-fonts { display:grid; gap:16px; }
+#view-fonts[hidden] { display:none; }
+#font-list { display:grid; gap:16px; }
+.font-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0; }
+.font-text { flex:1 1 240px; min-width:0; padding:10px 14px; border:1px solid var(--ui-line); border-radius:12px; font:inherit; }
+.font-bar input[type="range"] { width:140px; }
+.font-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.font-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); gap:14px; margin-top:12px; }
+.font-card { display:flex; flex-direction:column; gap:8px; padding:14px; border:1px solid var(--ui-line); border-radius:16px; background:#fff; min-width:0; }
+.font-sample { margin:0; min-height:110px; display:grid; place-items:center; text-align:center; padding:10px; border-radius:12px; background:var(--f-bg); color:var(--f-main); font-size:var(--f-size); line-height:1.15; overflow:hidden; overflow-wrap:anywhere; }
+.font-name { border:0; background:none; padding:0; font:600 16px/1.3 system-ui, sans-serif; cursor:copy; color:inherit; text-align:left; }
+.font-note { margin:0; font-size:12.5px; opacity:.72; }
+.font-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:auto; }
+.font-actions .btn, .font-bar .btn { cursor:pointer; text-decoration:none; }
+@media (max-width:1100px) { body[data-page="fonts"] { grid-template-columns:78px minmax(0,1fr); } }
+@media (max-width:860px) { body[data-page="fonts"], html body.nav-closed[data-page="fonts"] { grid-template-columns:1fr; grid-template-rows:auto 1fr; } body[data-page="fonts"] main { padding:12px 10px 32px; } }
+html body[data-page="fonts"] main, html body.drawer-open[data-page="fonts"] main { padding:20px 24px 48px !important; }
+@media (max-width:860px) { html body[data-page="fonts"] main, html body.drawer-open[data-page="fonts"] main { padding:12px 10px 32px !important; } }

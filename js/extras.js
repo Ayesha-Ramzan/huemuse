@@ -77,7 +77,7 @@ function setPicture(f) {
 // ---------- Brand logo ----------
 const brand = (() => { try { const v = JSON.parse(localStorage.getItem("pl3-brand")); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; } })(); // loads before app.js, so no store helper here
 if (!["crest", "gem", "orbit"].includes(brand.style)) delete brand.style;
-["name", "tag", "ownName"].forEach((k) => { if (typeof brand[k] !== "string") delete brand[k]; });
+["name", "tag", "ownName", "font"].forEach((k) => { if (typeof brand[k] !== "string") delete brand[k]; });
 if (brand.own && !String(brand.own).startsWith("data:image/")) delete brand.own;
 if (brand.own) brand.ownName ??= "logo";
 brand.style ||= "crest"; brand.name ??= "Maison Aurelle"; brand.tag ??= "Fine goods · Est. 2026";
@@ -117,9 +117,11 @@ const MARKS = {
 };
 function logoSvg() {
   const name = brand.name.trim() || "Brandname", letter = esc(Array.from(name)[0].toUpperCase());
-  const size = Math.min(40, 600 / Math.max(8, name.length));
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 270" role="img" aria-label="${esc(name)} logo" font-family="Georgia, 'Times New Roman', serif">${MARKS[brand.style](letter)}
-    <g data-part="Brand name"><g class="lg-name"><text x="260" y="222" text-anchor="middle" font-size="${size}" letter-spacing="4">${esc(name.toUpperCase())}</text></g></g>
+  const font = window.Fonts?.logoFont(brand.font), script = !!font?.script;
+  const size = Math.min(script ? 56 : 40, (script ? 900 : 600) / Math.max(8, name.length));
+  const family = (font ? font.css + ", " : "") + "Georgia, 'Times New Roman', serif";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 270" role="img" aria-label="${esc(name)} logo" font-family="${family}">${MARKS[brand.style](letter)}
+    <g data-part="Brand name"><g class="lg-name"><text x="260" y="222" text-anchor="middle" font-size="${size}" letter-spacing="${script ? 0 : 4}">${esc(script ? name : name.toUpperCase())}</text></g></g>
     <g data-part="Tagline"><g class="lg-tag"><text x="260" y="251" text-anchor="middle" font-size="14" letter-spacing="3" font-family="Arial, sans-serif">${esc(brand.tag.toUpperCase())}</text></g></g></svg>`;
 }
 // Painting a logo part sets fill on the outer group; the inner group must inherit it.
@@ -136,7 +138,8 @@ function setupBrand(root) {
     root.querySelectorAll(".br-sample").forEach((x) => { x.hidden = !!brand.own; });
     root.querySelector('[data-own="mono"]').setAttribute("aria-pressed", !!brand.mono);
     const name = brand.name.trim() || "Brandname";
-    const mini = root.querySelector(".br-mini");
+    const mini = root.querySelector(".br-mini"), chosen = window.Fonts?.logoFont(brand.font);
+    mini.style.fontFamily = chosen ? chosen.css + ", serif" : "";
     mini.textContent = brand.own ? "" : Array.from(name)[0].toUpperCase();
     if (brand.own) mini.append(Object.assign(new Image(), { src: brand.own, alt: "" }));
     root.querySelector(".br-mail").textContent = `hello@${slug(name).replace(/-/g, "")}.com`;
@@ -155,7 +158,7 @@ function setupBrand(root) {
   root.querySelectorAll("[data-logodl]").forEach((b) => { b.onclick = () => (brand.own ? ownLogoPng(brand.mono ? getComputedStyle(box.firstElementChild).backgroundColor : null) : exportLogo(box.querySelector("svg"), b.dataset.logodl)); });
   draw();
 }
-function exportLogo(svg, kind) {
+async function exportLogo(svg, kind) {
   const copySvg = svg.cloneNode(true), from = svg.querySelectorAll("path,circle,text"), to = copySvg.querySelectorAll("path,circle,text");
   // Bake the on-screen colours into the file so it looks the same anywhere.
   from.forEach((el, i) => {
@@ -164,10 +167,17 @@ function exportLogo(svg, kind) {
   });
   copySvg.querySelectorAll("[class],[style],[data-part]").forEach((el) => { el.removeAttribute("class"); el.removeAttribute("style"); el.removeAttribute("data-part"); el.removeAttribute("data-pbg"); });
   copySvg.setAttribute("width", 1040); copySvg.setAttribute("height", 540);
+  if (window.Fonts?.logoFont(brand.font)) {
+    try {
+      const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+      style.textContent = await window.Fonts.embed(brand.font, [...copySvg.querySelectorAll("text")].map((t) => t.textContent).join(""));
+      copySvg.prepend(style);
+    } catch { toast("The font could not be packed into the file (no internet?). It may look different elsewhere.", 4000); }
+  }
   const text = new XMLSerializer().serializeToString(copySvg), file = slug(brand.name) + "-logo";
   if (kind === "svg") return download(file + ".svg", text, "image/svg+xml");
   const img = new Image();
-  img.onload = () => { const c = document.createElement("canvas"); c.width = 1040; c.height = 540; c.getContext("2d").drawImage(img, 0, 0); c.toBlob((b) => b && download(file + ".png", b)); };
+  img.onload = () => setTimeout(() => { const c = document.createElement("canvas"); c.width = 1040; c.height = 540; c.getContext("2d").drawImage(img, 0, 0); c.toBlob((b) => b && download(file + ".png", b)); }, 150); // a packed font needs a moment
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text);
 }
 
