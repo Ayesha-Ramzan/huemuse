@@ -1,5 +1,5 @@
 "use strict";
-// Huemuse: state, views, bucket painting and storage. Needs color.js and data.js first.
+// Recolora: state, views, bucket painting and storage. Needs color.js and data.js first.
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

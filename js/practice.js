@@ -162,7 +162,7 @@
   const pageRules = (name) => rules(L.over.filter((o) => o.page === name));
   const appRules = () => rules(L.over.filter((o) => !o.page));
 
-  // Runs inside the sandboxed preview. It can only talk to Huemuse through messages.
+  // Runs inside the sandboxed preview. It can only talk to Recolora through messages.
   function helper(paint, at, cursor, probes, mode, picked) {
     let on = paint, last = null;
     // ----- Hover editing: each element, and each side of its border, is its own dotted zone -----
@@ -274,7 +274,7 @@
     const pointer = document.createElement("style");
     const point = (c) => { pointer.textContent = on && c ? "*{cursor:" + c + " !important}" : ""; if (!pointer.isConnected) document.documentElement.append(pointer); };
     point(cursor);
-    // Tell Huemuse which parts this page has, for "Paint a part".
+    // Tell Recolora which parts this page has, for "Paint a part".
     const parts = () => {
       const list = [["Page background", "body"]];
       [["Top bar", "header, nav"], ["Headings", "h1, h2, h3, h4, h5, h6"], ["Paragraph text", "p, li"], ["Links", "a"], ["Buttons", "button, input[type=submit], input[type=button]"],
@@ -312,7 +312,7 @@
       if (href[0] === "#") { const t = href.length > 1 && document.getElementById(href.slice(1)); if (t) t.scrollIntoView(); }
       else parent.postMessage({ pl: "nav", href }, "*");
     }, true);
-    // A colour dragged from Huemuse and dropped on the page.
+    // A colour dragged from Recolora and dropped on the page.
     addEventListener("dragover", (e) => { e.preventDefault(); track(e.clientX, e.clientY, true); }, true);
     addEventListener("dragleave", (e) => { if (!e.relatedTarget) hideHover(); }, true);
     addEventListener("drop", (e) => {
@@ -370,15 +370,15 @@
         const add = [...css.map((c) => c.name), ...(newCss ? [newCss] : [])].map((n) => `<link rel="stylesheet" href="${esc(up + n)}">\n`).join("");
         if (add) t = inHead(t, add);
         const painted = [lastCss ? "" : general, pageRules(f.name)].filter(Boolean).join("\n");
-        if (painted) t = before(t, "</body>", `<style>\n/* Painted in Huemuse */\n${painted}\n</style>\n`);
+        if (painted) t = before(t, "</body>", `<style>\n/* Painted in Recolora */\n${painted}\n</style>\n`);
         if (font && !lastCss) t = before(t, "</body>", `<style>\n${font.load}\n${font.rule}\n</style>\n`);
         if (js.length) t = before(t, "</body>", js.map((s) => `<script src="${esc(up + s.name)}"><\/script>\n`).join(""));
       }
-      if (f.name === lastCss && general) t += `\n\n/* Painted in Huemuse */\n${general}\n`;
+      if (f.name === lastCss && general) t += `\n\n/* Painted in Recolora */\n${general}\n`;
       if (f.name === lastCss && font) {
         // @import only works at the top of a stylesheet (after @charset, if there is one).
         const charset = t.match(/^\s*@charset[^;]*;/i)?.[0] || "";
-        t = charset + (charset ? "\n" : "") + (font.own ? "" : font.load + "\n") + t.slice(charset.length) + `\n\n/* Font added in Huemuse */\n${font.own ? font.load + "\n" : ""}${font.rule}\n`;
+        t = charset + (charset ? "\n" : "") + (font.own ? "" : font.load + "\n") + t.slice(charset.length) + `\n\n/* Font added in Recolora */\n${font.own ? font.load + "\n" : ""}${font.rule}\n`;
       }
       out.push([f.name, t]);
     });
@@ -602,7 +602,7 @@
     if (list.length === 1) download(base(list[0][0]), list[0][1]); else if (list.length) download(`my-${kind}-files.zip`, zip(list));
   }
   document.querySelectorAll("[data-dlk]").forEach((b) => { b.onclick = () => downloadKind(b.dataset.dlk); });
-  $("lab-zip").onclick = () => download("my-app-recoloured.zip", zip([...outputs(), ["huemuse-colours.css", coloursCss()]]));
+  $("lab-zip").onclick = () => download("my-app-recoloured.zip", zip([...outputs(), ["recolora-colours.css", coloursCss()]]));
   $("lab-copy-colours").onclick = () => { const c = myColours(); copy(c.join("\n"), `${c.length} colours copied`); };
   $("lab-dl-colours").onclick = () => download("my-colours.css", coloursCss());
   // ---------- Code editor ----------

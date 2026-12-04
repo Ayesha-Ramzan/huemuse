@@ -1,4 +1,4 @@
-// Palette data for Huemuse.
+// Palette data for Recolora.
 // CURATED: Section|Best for|Name|light or dark|moods|bg surface text primary accent|why it works
 // Roles are set by hand and checked for contrast when the page loads.
 window.CURATED_RAW = `

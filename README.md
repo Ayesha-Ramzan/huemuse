@@ -1,6 +1,6 @@
-<h1 align="center">◈ Huemuse</h1>
+<h1 align="center">◈ Recolora</h1>
 
-<p align="center"><b>Your colours, your muse.</b><br>
+<p align="center"><b>Recolour your world.</b><br>
 Find a palette you love, then see it at work on real designs, your pictures, videos, logos and your own code.</p>
 
 <p align="center">
@@ -10,7 +10,7 @@ Find a palette you love, then see it at work on real designs, your pictures, vid
 <img alt="No build step" src="https://img.shields.io/badge/build-none-8FD0C0">
 </p>
 
-![Huemuse home page with a five colour palette and featured palettes](docs/home.png)
+![Recolora home page with a five colour palette and featured palettes](docs/home.png)
 
 ## What you can do
 
@@ -38,8 +38,8 @@ Find a palette you love, then see it at work on real designs, your pictures, vid
 No installation and no build step.
 
 ```bash
-git clone https://github.com/Ayesha-Ramzan/huemuse.git
-cd huemuse
+git clone https://github.com/Ayesha-Ramzan/recolora.git
+cd recolora
 ```
 
 Then open `index.html` in a modern browser (tested in Google Chrome).
