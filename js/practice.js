@@ -339,12 +339,15 @@
       return script(text(f));
     });
     h = inHead(h, loose("css").map((f) => style(text(f))).join(""));
-    if (!original) { const extra = [appRules(), pageRules(page?.name)].filter(Boolean).join("\n"); if (extra) h = before(h, "</body>", style(extra)); }
+    if (!original) {
+      const extra = [appRules(), pageRules(page?.name)].filter(Boolean).join("\n"); if (extra) h = before(h, "</body>", style(extra));
+      const font = window.Fonts?.pageCss(); if (font) h = before(h, "</body>", style(font.load + "\n" + font.rule));
+    }
     return before(h, "</body>", later.join("") + loose("js").map((f) => script(text(f))).join("") + (live ? script(`(${helper})(${painting}, ${JSON.stringify(scroll)}, ${JSON.stringify(bucketCursor())}, ${JSON.stringify(window.Dock?.probes() || [])}, ${JSON.stringify(boxMode())}, ${JSON.stringify(boxChain[boxAt] ? { sel: boxChain[boxAt].sel, zone: boxAt ? "" : boxZone } : null)})`) : ""));
   }
   // Files as downloaded: your own names and folders, with the new colours.
   function outputs() {
-    const css = loose("css"), js = loose("js"), general = appRules(), out = [];
+    const css = loose("css"), js = loose("js"), general = appRules(), font = window.Fonts?.pageCss(), out = [];
     const lastCss = of("css").at(-1)?.name, newCss = general && !lastCss && !of("html").length ? "palette-paint.css" : null;
     L.files.forEach((f) => {
       let t = recolour(f);
@@ -355,9 +358,15 @@
         if (add) t = inHead(t, add);
         const painted = [lastCss ? "" : general, pageRules(f.name)].filter(Boolean).join("\n");
         if (painted) t = before(t, "</body>", `<style>\n/* Painted in Palette Lab */\n${painted}\n</style>\n`);
+        if (font && !lastCss) t = before(t, "</body>", `<style>\n${font.load}\n${font.rule}\n</style>\n`);
         if (js.length) t = before(t, "</body>", js.map((s) => `<script src="${esc(up + s.name)}"><\/script>\n`).join(""));
       }
       if (f.name === lastCss && general) t += `\n\n/* Painted in Palette Lab */\n${general}\n`;
+      if (f.name === lastCss && font) {
+        // @import only works at the top of a stylesheet (after @charset, if there is one).
+        const charset = t.match(/^\s*@charset[^;]*;/i)?.[0] || "";
+        t = charset + (charset ? "\n" : "") + (font.own ? "" : font.load + "\n") + t.slice(charset.length) + `\n\n/* Font added in Palette Lab */\n${font.own ? font.load + "\n" : ""}${font.rule}\n`;
+      }
       out.push([f.name, t]);
     });
     if (newCss) out.push([newCss, general + "\n"]);
@@ -602,6 +611,7 @@
 
   window.Lab = {
     redraw: () => { if (L.files.length) renderPreview(); },
+    fontChanged: () => { if (!L.files.length) return; showOriginal = false; renderPreview(); },
     importCode,
     has: (id) => !!L.files.length && pageFound.includes(id),
     snapshot: () => JSON.parse(JSON.stringify({ map: L.map, over: L.over })),

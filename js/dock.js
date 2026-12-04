@@ -110,7 +110,7 @@
   document.body.append(drawer, dock);
   const body = drawer.querySelector(".drawer-body"), title = drawer.querySelector("h3");
   let open = "";
-  const TOOLS = [["size", "⛶", "Size"], ["paint", "🖌", "Paint part"], ["import", "⤒", "Import"], ["download", "⤓", "Download"], ["original", "◐", "Original colours"],
+  const TOOLS = [["size", "⛶", "Size"], ["paint", "🖌", "Paint part"], ["font", "Aa", "Font"], ["import", "⤒", "Import"], ["download", "⤓", "Download"], ["original", "◐", "Original colours"],
     ["current", "●", "Current colours"], ["swipe", "⇆", "Swipe"], ["fav", "♥", "Favourite"], ["more", "⋯", "More"]];
   TOOLS.forEach(([id, icon, label]) => {
     const b = document.createElement("button"); b.type = "button"; b.dataset.tool = id; b.innerHTML = `<i>${icon}</i><span>${label}</span>`;
@@ -367,7 +367,11 @@
   function designPng() {
     const el = preview(), w = el.offsetWidth, h = el.offsetHeight, holder = document.createElement("div");
     holder.setAttribute("xmlns", "http://www.w3.org/1999/xhtml"); holder.append(frozen(el));
-    svgToPng(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * 2}" height="${h * 2}" viewBox="0 0 ${w} ${h}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(holder)}</foreignObject></svg>`, w * 2, h * 2, `${fileName(S.cur.name, "design")}-${S.design}.png`);
+    const markup = new XMLSerializer().serializeToString(holder), name = `${fileName(S.cur.name, "design")}-${S.design}.png`;
+    const save = (css) => svgToPng(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * 2}" height="${h * 2}" viewBox="0 0 ${w} ${h}">${css ? `<style><![CDATA[${css}]]></style>` : ""}<foreignObject width="100%" height="100%">${markup}</foreignObject></svg>`, w * 2, h * 2, name);
+    if (!window.Fonts?.chosen()) return save("");
+    // The chosen font has to travel inside the picture.
+    window.Fonts.embed(brand.font, el.textContent).then(save).catch(() => { toast("The font could not be packed into the picture (no internet?).", 3500); save(""); });
   }
   function sampleSvg() {
     const el = $("stage").querySelector(".i-sample"), c = frozen(el);
@@ -569,7 +573,13 @@
       S.variants.forEach((v) => { const b = palCard(v); b.onclick = () => { show(v); if (inLab()) window.Lab.usePalette(); render(); }; body.append(b); });
     }
   }
-  const PAGES_ = { paint: ["Paint part", paintPage], import: ["Import", importPage], download: ["Download", downloadPage], original: ["Original colours", originalPage], current: ["Current colours", currentPage], swipe: ["Swipe", swipePage], fav: ["Favourites", favPage], size: ["Size", sizePage], more: ["More", morePage] };
+  const fontPage = () => {
+    if (S.page === "image" || S.page === "video") body.append(note(`Fonts go on your designs, logo and My Page. They do not change text inside a ${S.page === "image" ? "picture" : "video"} file.`));
+    const now = window.Fonts.chosen();
+    actions([[now ? `Remove font (${now.id})` : "No font added yet", () => window.Fonts.apply(null), !now], ["All fonts and import…", () => go("fonts")]]);
+    body.append(window.Fonts.toolList());
+  };
+  const PAGES_ = { font: ["Font", fontPage], paint: ["Paint part", paintPage], import: ["Import", importPage], download: ["Download", downloadPage], original: ["Original colours", originalPage], current: ["Current colours", currentPage], swipe: ["Swipe", swipePage], fav: ["Favourites", favPage], size: ["Size", sizePage], more: ["More", morePage] };
   function render() {
     if (!open) return;
     const at = body.scrollTop, x = body.querySelector(".pal-strip")?.scrollLeft;

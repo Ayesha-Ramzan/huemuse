@@ -845,18 +845,35 @@ html body.nav-closed[data-page="fonts"] { grid-template-columns:minmax(0,1fr); }
 body[data-page="fonts"] main { padding:20px 24px 48px; }
 #view-fonts { display:grid; gap:16px; }
 #view-fonts[hidden] { display:none; }
-#font-list { display:grid; gap:16px; }
 .font-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0; }
 .font-text { flex:1 1 240px; min-width:0; padding:10px 14px; border:1px solid var(--ui-line); border-radius:12px; font:inherit; }
 .font-bar input[type="range"] { width:140px; }
+.font-bar .btn { cursor:pointer; }
 .font-chips { display:flex; flex-wrap:wrap; gap:6px; }
-.font-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); gap:14px; margin-top:12px; }
-.font-card { display:flex; flex-direction:column; gap:8px; padding:14px; border:1px solid var(--ui-line); border-radius:16px; background:#fff; min-width:0; }
-.font-sample { margin:0; min-height:110px; display:grid; place-items:center; text-align:center; padding:10px; border-radius:12px; background:var(--f-bg); color:var(--f-main); font-size:var(--f-size); line-height:1.15; overflow:hidden; overflow-wrap:anywhere; }
-.font-name { border:0; background:none; padding:0; font:600 16px/1.3 system-ui, sans-serif; cursor:copy; color:inherit; text-align:left; }
-.font-note { margin:0; font-size:12.5px; opacity:.72; }
-.font-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:auto; }
-.font-actions .btn, .font-bar .btn { cursor:pointer; text-decoration:none; }
+.font-split { display:grid; grid-template-columns:minmax(0,440px) minmax(0,1fr); gap:16px; align-items:start; }
+.font-list { display:flex; flex-direction:column; gap:6px; }
+.font-group { margin:12px 0 2px; font:700 11px/1.3 system-ui,sans-serif; letter-spacing:.09em; text-transform:uppercase; opacity:.6; }
+.font-group:first-child { margin-top:0; }
+.font-row { display:flex; align-items:stretch; border:1px solid var(--ui-line); border-radius:12px; background:#fff; overflow:hidden; content-visibility:visible; }
+.font-row.on { border-color:#1F1B17; box-shadow:0 0 0 1px #1F1B17; }
+.font-pick { flex:1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:10px; align-items:center; text-align:left; border:0; background:none; color:#1F1B17; padding:8px 14px; cursor:pointer; }
+.font-pick:hover { background:#F6F2EC; }
+.font-name { font-size:26px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.font-pick small { grid-column:1; font:11.5px/1.3 system-ui,sans-serif; opacity:.6; }
+.font-pick em { grid-column:2; grid-row:1 / span 2; font-style:normal; font-weight:700; visibility:hidden; }
+.font-row.on .font-pick em { visibility:visible; }
+.font-tools { display:flex; align-items:center; gap:4px; padding-right:8px; }
+.font-tool { display:grid; place-items:center; min-width:30px; height:30px; padding:0 7px; border:1px solid var(--ui-line); border-radius:8px; background:#fff; color:inherit; font:600 11.5px system-ui,sans-serif; cursor:pointer; text-decoration:none; }
+.font-side { position:sticky; top:0; display:flex; flex-direction:column; gap:10px; }
+#font-preview { border-radius:16px; padding:34px 24px; background:var(--f-bg); color:var(--f-ink); text-align:center; display:grid; gap:18px; }
+.fp-big { margin:0; font-size:var(--f-size); line-height:1.15; color:var(--f-main); overflow-wrap:anywhere; }
+.fp-text p { margin:0 auto 14px; max-width:46ch; font-size:17px; line-height:1.6; }
+.fp-btn { display:inline-block; padding:10px 22px; border-radius:999px; background:var(--f-btn); color:var(--f-on); font-size:15px; }
+.font-note { margin:0; font-size:12.5px; opacity:.75; }
+.font-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.drawer .font-list { margin-top:8px; }
+.drawer .font-name { font-size:22px; }
+@media (max-width:900px) { .font-split { grid-template-columns:minmax(0,1fr); } .font-side { order:-1; } #font-preview { padding:18px 12px; gap:10px; } .fp-text { display:none; } }
 @media (max-width:1100px) { body[data-page="fonts"] { grid-template-columns:78px minmax(0,1fr); } }
 @media (max-width:860px) { body[data-page="fonts"], html body.nav-closed[data-page="fonts"] { grid-template-columns:1fr; grid-template-rows:auto 1fr; } body[data-page="fonts"] main { padding:12px 10px 32px; } }
 html body[data-page="fonts"] main, html body.drawer-open[data-page="fonts"] main { padding:20px 24px 48px !important; }

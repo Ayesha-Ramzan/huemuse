@@ -77,7 +77,7 @@ function setPicture(f) {
 // ---------- Brand logo ----------
 const brand = (() => { try { const v = JSON.parse(localStorage.getItem("pl3-brand")); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; } })(); // loads before app.js, so no store helper here
 if (!["crest", "gem", "orbit"].includes(brand.style)) delete brand.style;
-["name", "tag", "ownName", "font"].forEach((k) => { if (typeof brand[k] !== "string") delete brand[k]; });
+["name", "tag", "ownName", "font", "fontRow"].forEach((k) => { if (typeof brand[k] !== "string") delete brand[k]; });
 if (brand.own && !String(brand.own).startsWith("data:image/")) delete brand.own;
 if (brand.own) brand.ownName ??= "logo";
 brand.style ||= "crest"; brand.name ??= "Maison Aurelle"; brand.tag ??= "Fine goods · Est. 2026";
