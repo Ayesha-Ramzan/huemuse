@@ -84,8 +84,8 @@
   // Every thing that can be coloured here, in one shape.
   function items() {
     const m = mediaNow();
-    if (m) return [["Colours in your file", (m.state.colours || []).map((x, i) => ({ name: `${i ? "" : "Background: "}${Book.info(x.from).name}`, now: x.to || x.from, changed: !!x.to,
-      set: (hex) => m.panel.replace(x, hex), clear: () => m.panel.clear(x) }))]];
+    if (m) return [["Parts in your " + (S.page === "video" ? "video" : "picture"), (m.state.colours || []).map((x, i) => ({ name: `${i + 1}. ${Book.info(x.from).name}`, now: x.to || x.from, changed: !!x.to, part: x,
+      set: (hex) => m.panel.replace(x, hex), clear: () => m.panel.clear(x), focus: (on) => m.panel.select(on ? x : null) }))]];
     const feature = (f) => {
       const now = inLab() ? window.Lab.featureColour(f[0]) : own[key()]?.[f[0]];
       return { name: f[1], now, changed: !!now,
@@ -263,8 +263,8 @@
         const row = document.createElement("div"); row.className = "feat" + (item.changed ? " on" : "") + (sel ? " picked" : "") + (wait ? " armed" : ""); row.tabIndex = 0;
         row.innerHTML = `<i ${shown ? `style="background:${shown}"` : ""}></i><span><b>${esc(item.name)}</b><small>${wait ? "Now click any colour…" : shown ? `${esc(Book.info(shown).name)} · ${Book.info(shown).no || "custom"} · ${shown}` : "follows the palette"}</small></span>
           <button type="button" class="part-bucket" aria-pressed="${wait}" title="Fill this part: press, then click a colour">🪣</button><button type="button" data-a="x" aria-label="Remove colour" ${item.changed ? "" : "disabled"}>✕</button>`;
-        row.onclick = () => { if (picked !== item.name) armed = false; picked = item.name; render(); };
-        row.querySelector(".part-bucket").onclick = (e) => { e.stopPropagation(); armed = !(sel && armed); picked = item.name; render(); };
+        row.onclick = () => { if (picked !== item.name) armed = false; picked = item.name; item.focus?.(true); render(); };
+        row.querySelector(".part-bucket").onclick = (e) => { e.stopPropagation(); armed = !(sel && armed); picked = item.name; item.focus?.(armed); render(); };
         row.querySelector('[data-a="x"]').onclick = (e) => { e.stopPropagation(); item.clear(); };
         row.oncontextmenu = (e) => colourMenu(e, item);
         row.ondragover = (e) => e.preventDefault();
@@ -358,7 +358,7 @@
     }
     if (S.page === "image") {
       const c = $("stage").querySelector(".i-own canvas");
-      if (imageState.url) return one(`⤓ Download image${size(c.width, c.height)}`, () => saveShot(c, fileName(imageState.name, "image") + "-recoloured.png", "image/png"));
+      if (imageState.url) return one(`⤓ Download image${size(c.width, c.height)}`, () => (window.activeMedia?.redraw?.(true), saveShot(c, fileName(imageState.name, "image") + "-recoloured.png", "image/png")));
       const r = window.Dock.ratio(), w = 1600, h = r ? Math.round(w / r) : 1000;
       return one(`⤓ Download image${size(w, h)}`, () => svgToPng(sampleSvg(), w, h, "sample-picture.png"));
     }
@@ -573,7 +573,14 @@
     fit: () => fitSize(),
     ratio: () => shapeRatio(),
     reset() { delete own[key()]; paintSheet(); },
-    open: show_
+    open: show_,
+    // A dot or part on a picture/video was clicked: select it and wait for a colour.
+    pick(x) {
+      const it = items().flatMap(([, list]) => list).find((y) => y.part === x); if (!it) return;
+      picked = it.name; armed = true; it.focus?.(true);
+      if (open !== "paint") show_("paint"); else render();
+      setTimeout(() => drawer.querySelector(".feat.picked")?.scrollIntoView({ block: "nearest" }), 60);
+    }
   };
   paintSheet(); markSizes(); fitSize();
   queueMicrotask(() => window.Lab?.redraw());

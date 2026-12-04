@@ -28,6 +28,99 @@ function mainColours(bins, max = 12) {
   all.forEach((x) => { let best = picked[0], d = Infinity; picked.forEach((p) => { const k = apart(p.hex, x.hex); if (k < d) { d = k; best = p; } }); if (d < .12) best.n += x.n; });
   return picked.sort((a, b) => b.n - a.n).map((p) => ({ from: p.hex, share: p.n / total, to: null, range: 0 }));
 }
+// ---------- Parts of a picture ----------
+// Where to put a dot for each label: the point deepest inside its area.
+function deepest(labels, W, H, K) {
+  const n = W * H, dist = new Float32Array(n);
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+    const l = labels[i];
+    dist[i] = x && y && x < W - 1 && y < H - 1 && labels[i - 1] === l && labels[i + 1] === l && labels[i - W] === l && labels[i + W] === l ? 1e9 : 0;
+  }
+  for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) { const i = y * W + x; if (dist[i]) dist[i] = Math.min(dist[i], dist[i - 1] + 1, dist[i - W] + 1); }
+  for (let y = H - 2; y >= 0; y--) for (let x = W - 2; x >= 0; x--) { const i = y * W + x; if (dist[i]) dist[i] = Math.min(dist[i], dist[i + 1] + 1, dist[i + W] + 1); }
+  const best = Array.from({ length: K }, () => [-1, 0, 0]), count = new Array(K).fill(0);
+  for (let i = 0; i < n; i++) { const l = labels[i]; if (l >= K) continue; count[l]++; if (dist[i] > best[l][0]) best[l] = [dist[i], (i % W + .5) / W, (Math.floor(i / W) + .5) / H]; }
+  return best.map((b, k) => ({ pin: [b[1], b[2]], share: count[k] / n }));
+}
+// Split a picture into parts: similar colours that touch each other. Small bits join the part around them.
+function segment(source, seeds, maxParts = 20) {
+  const W = Math.min(720, source.width), H = Math.max(1, Math.round(W * source.height / source.width)), n = W * H;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(source, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data, px = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) px.set(shade([d[i * 4] / 255, d[i * 4 + 1] / 255, d[i * 4 + 2] / 255]), i * 3);
+  // Colour groups (k-means, started from the main colours).
+  let cent = seeds.map((h) => shade(unit(h)));
+  const lab = new Uint8Array(n);
+  for (let it = 0; it < 7; it++) {
+    const acc = cent.map(() => [0, 0, 0, 0]);
+    for (let i = 0; i < n; i++) {
+      let best = 0, bd = Infinity;
+      for (let k = 0; k < cent.length; k++) { const a = px[i * 3] - cent[k][0], b = px[i * 3 + 1] - cent[k][1], e = px[i * 3 + 2] - cent[k][2], dd = a * a + b * b + e * e; if (dd < bd) { bd = dd; best = k; } }
+      lab[i] = best; const A = acc[best]; A[0] += px[i * 3]; A[1] += px[i * 3 + 1]; A[2] += px[i * 3 + 2]; A[3]++;
+    }
+    cent = acc.map((a, k) => (a[3] ? [a[0] / a[3], a[1] / a[3], a[2] / a[3]] : cent[k]));
+  }
+  // Smooth away speckles.
+  const sm = lab.slice();
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, votes = {};
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const l = lab[i + dy * W + dx]; votes[l] = (votes[l] || 0) + 1; }
+    let bl = lab[i], bv = 0; for (const l in votes) if (votes[l] > bv) { bv = votes[l]; bl = +l; } sm[i] = bl;
+  }
+  // Touching pixels of one group make one part.
+  const comp = new Int32Array(n).fill(-1), sizes = [], stack = new Int32Array(n);
+  for (let s = 0; s < n; s++) {
+    if (comp[s] >= 0) continue;
+    const id = sizes.length, l = sm[s]; let top = 0, size = 0; stack[top++] = s; comp[s] = id;
+    while (top) {
+      const i = stack[--top], x = i % W; size++;
+      const near = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W];
+      for (const j of near) if (j >= 0 && j < n && comp[j] < 0 && sm[j] === l) { comp[j] = id; stack[top++] = j; }
+    }
+    sizes.push(size);
+  }
+  const keep = sizes.map((s, id) => [s, id]).filter(([s]) => s >= n * .002).sort((a, b) => b[0] - a[0]).slice(0, maxParts);
+  if (!keep.length) keep.push([n, comp[0]]);
+  const newId = new Int32Array(sizes.length).fill(-1); keep.forEach(([, id], k) => { newId[id] = k; });
+  // Every small bit joins the nearest big part.
+  const parts = new Uint8Array(n).fill(255), queue = new Int32Array(n); let head = 0, tail = 0;
+  for (let i = 0; i < n; i++) { const k = newId[comp[i]]; if (k >= 0) { parts[i] = k; queue[tail++] = i; } }
+  while (head < tail) {
+    const i = queue[head++], x = i % W;
+    for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < n && parts[j] === 255) { parts[j] = parts[i]; queue[tail++] = j; }
+  }
+  // Each part's own average colour.
+  const sum = keep.map(() => [0, 0, 0, 0]);
+  for (let i = 0; i < n; i++) { const S_ = sum[parts[i]]; S_[0] += d[i * 4]; S_[1] += d[i * 4 + 1]; S_[2] += d[i * 4 + 2]; S_[3]++; }
+  // Edge pixels are often a blend of two parts: give them a share of the neighbour's change too, so no old colour is left on the edge.
+  const mean = sum.map((s) => shade([s[0] / (s[3] || 1) / 255, s[1] / (s[3] || 1) / 255, s[2] / (s[3] || 1) / 255]));
+  const alt = new Uint8Array(n).fill(255), share = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = i % W, k = parts[i]; let other = 255;
+    for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W, x > 1 ? i - 2 : -1, x < W - 2 ? i + 2 : -1, i - 2 * W, i + 2 * W]) if (j >= 0 && j < n && parts[j] !== k) { other = parts[j]; break; }
+    if (other === 255) continue;
+    const p = [px[i * 3], px[i * 3 + 1], px[i * 3 + 2]], da = (p[0] - mean[k][0]) ** 2 + (p[1] - mean[k][1]) ** 2 + (p[2] - mean[k][2]) ** 2, db = (p[0] - mean[other][0]) ** 2 + (p[1] - mean[other][1]) ** 2 + (p[2] - mean[other][2]) ** 2;
+    alt[i] = other; share[i] = Math.round(255 * da / (da + db + 1e-9));
+  }
+  const spots = deepest(parts, W, H, keep.length);
+  const list = keep.map((_, k) => ({ id: k, from: hexOf(sum[k].slice(0, 3).map((v) => v / (sum[k][3] || 1))), share: spots[k].share, pin: spots[k].pin, to: null, range: 1 }));
+  return { W, H, parts, alt, share, list };
+}
+// The colour change of every part, as a picture the shader reads (128 means "no change").
+function partMap(seg, list, selected, clean) {
+  const out = new Uint8Array(seg.W * seg.H * 4), delta = list.map((x) => { const a = rgb(x.from), b = rgb(x.to || x.from); return [0, 1, 2].map((i) => Math.round(128 + (b[i] - a[i]) / 255 * 127)); });
+  const sel = clean || !selected ? -1 : selected.id;
+  for (let i = 0; i < seg.parts.length; i++) {
+    const k = seg.parts[i], q = delta[k], a = seg.alt[i];
+    if (a === 255) { out[i * 4] = q[0]; out[i * 4 + 1] = q[1]; out[i * 4 + 2] = q[2]; out[i * 4 + 3] = k === sel ? 255 : 0; continue; }
+    const t = seg.share[i] / 255, o = delta[a];
+    for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round(q[c] * (1 - t) + o[c] * t);
+    out[i * 4 + 3] = Math.round(255 * ((k === sel) * (1 - t) + (a === sel) * t));
+  }
+  return out;
+}
+
 // How wide a replacement reaches before it would touch a neighbouring colour.
 const defaultRange = (list, item) => Math.max(.03, Math.min(.16, .75 * Math.min(1, ...list.filter((x) => x !== item).map((x) => apart(x.from, item.from)))));
 
@@ -39,16 +132,23 @@ function painter(canvas) {
   const make = (type, code) => { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); return s; };
   const prog = gl.createProgram();
   gl.attachShader(prog, make(gl.VERTEX_SHADER, "attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x+1.0, 1.0-p.y)*0.5; gl_Position = vec4(p,0.0,1.0); }"));
-  gl.attachShader(prog, make(gl.FRAGMENT_SHADER, `precision mediump float; varying vec2 uv; uniform vec2 crop; uniform sampler2D img; uniform vec3 src[${SLOTS}]; uniform vec3 dst[${SLOTS}]; uniform float reach[${SLOTS}]; uniform vec4 adj;
+  gl.attachShader(prog, make(gl.FRAGMENT_SHADER, `precision mediump float; varying vec2 uv; uniform vec2 crop; uniform sampler2D img; uniform sampler2D map; uniform float useMap; uniform float sel; uniform float hasSel; uniform vec3 src[${SLOTS}]; uniform vec3 dst[${SLOTS}]; uniform float reach[${SLOTS}]; uniform vec4 adj;
     vec3 shade(vec3 c){ float y = dot(c, vec3(.299,.587,.114)); return vec3(y, (c.b-y)*1.13, (c.r-y)*1.43); }
     void main(){
-      vec4 p = texture2D(img, (uv - 0.5) * crop + 0.5); vec3 add = vec3(0.0); float sum = 0.0;
-      for (int i = 0; i < ${SLOTS}; i++) {
-        if (reach[i] <= 0.0) continue;
-        float w = 1.0 - smoothstep(reach[i]*0.65, reach[i]*1.35, distance(shade(p.rgb), shade(src[i])));
-        add += w * (dst[i] - src[i]); sum += w;
+      vec2 st = (uv - 0.5) * crop + 0.5; vec4 p = texture2D(img, st); vec3 add = vec3(0.0); float picked = 0.0;
+      if (useMap > 0.5) { vec4 m = texture2D(map, st); add = (m.rgb * 255.0 - 128.0) / 127.0; picked = m.a; }
+      else {
+        // Each pixel belongs to its nearest colour group, so a change never leaks into other colours.
+        float sum = 0.0; vec3 ps = shade(p.rgb);
+        for (int i = 0; i < ${SLOTS}; i++) {
+          if (reach[i] <= 0.0) continue;
+          float dd = distance(ps, shade(src[i])); float w = exp(-dd * dd / 0.0012);
+          add += w * (dst[i] - src[i]); sum += w; if (float(i) == sel) picked += w;
+        }
+        add /= max(sum, 1e-5); picked /= max(sum, 1e-5);
       }
-      vec3 c = clamp(p.rgb + add / max(sum, 1.0), 0.0, 1.0);
+      vec3 c = clamp(p.rgb + add, 0.0, 1.0);
+      c = mix(c, c * 0.35 + 0.06, (1.0 - picked) * hasSel);
       c = (c * adj.x - 0.5) * adj.y + 0.5;
       c = mix(vec3(dot(c, vec3(.299,.587,.114))), c, adj.z);
       float edge = smoothstep(0.28, 0.75, distance(uv, vec2(0.5)));
@@ -62,9 +162,14 @@ function painter(canvas) {
   const at = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
-  const loc = (n) => gl.getUniformLocation(prog, n), U = { src: loc("src"), dst: loc("dst"), reach: loc("reach"), adj: loc("adj"), crop: loc("crop") };
+  const loc = (n) => gl.getUniformLocation(prog, n), U = { src: loc("src"), dst: loc("dst"), reach: loc("reach"), adj: loc("adj"), crop: loc("crop"), useMap: loc("useMap"), sel: loc("sel"), hasSel: loc("hasSel") };
+  gl.uniform1i(loc("img"), 0); gl.uniform1i(loc("map"), 1);
+  const mapTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mapTex);
+  [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
+  gl.activeTexture(gl.TEXTURE0);
   return {
-    draw(source, w, h, list, original) {
+    // opts.map: picture parts {W,H,data}; opts.sel: index of the picked colour group (video), -1 for none.
+    draw(source, w, h, list, original, opts = {}) {
       // A chosen shape keeps the middle of the file and trims the rest, in downloads too.
       const want = window.Dock?.ratio(), own = w / h, cx = want && want < own ? want / own : 1, cy = want && want > own ? own / want : 1;
       const k = Math.min(1, 1920 / Math.max(w * cx, h * cy)), cw = Math.max(2, Math.round(w * cx * k / 2) * 2), ch = Math.max(2, Math.round(h * cy * k / 2) * 2);
@@ -72,7 +177,9 @@ function painter(canvas) {
       if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
       gl.viewport(0, 0, cw, ch);
       const src = new Float32Array(SLOTS * 3), dst = new Float32Array(SLOTS * 3), reach = new Float32Array(SLOTS);
-      if (!original) list.filter((x) => x.to).slice(0, SLOTS).forEach((x, i) => { src.set(unit(x.from), i * 3); dst.set(unit(x.to), i * 3); reach[i] = x.range; });
+      if (!original && !opts.map) list.slice(0, SLOTS).forEach((x, i) => { src.set(unit(x.from), i * 3); dst.set(unit(x.to || x.from), i * 3); reach[i] = 1; });
+      gl.uniform1f(U.useMap, opts.map ? 1 : 0); gl.uniform1f(U.sel, opts.sel ?? -1); gl.uniform1f(U.hasSel, opts.hasSel ? 1 : 0);
+      if (opts.map) { gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, opts.map.W, opts.map.H, 0, gl.RGBA, gl.UNSIGNED_BYTE, original ? new Uint8Array(opts.map.W * opts.map.H * 4).fill(128) : opts.map.data); gl.activeTexture(gl.TEXTURE0); }
       const a = original ? { brightness: 1, contrast: 1, saturation: 1, vignette: 0 } : Adjust.values();
       gl.uniform4f(U.adj, a.brightness, a.contrast, a.saturation, a.vignette);
       gl.uniform2f(U.crop, cx, cy);
@@ -92,35 +199,36 @@ function colourPanel(box, state, kind, redraw) {
   const render = () => {
     const list = state.colours || [];
     box.innerHTML = `<div class="swap-head"><h4>Colours found in this ${kind}</h4>
+        <button class="btn sm" type="button" data-s="dots" aria-pressed="${!state.noDots}">${state.noDots ? "Show dots" : "Hide dots"}</button>
         <button class="btn sm" type="button" data-s="orig" aria-pressed="${!!state.original}">${state.original ? "Showing original" : "Show original"}</button>
         <button class="btn sm" type="button" data-s="reset" ${list.some((x) => x.to) ? "" : "disabled"}>Reset colours</button>
         <button class="btn sm" type="button" data-s="save" ${list.length ? "" : "disabled"}>Save as palette</button></div>
-      <p class="note">Pick a new colour in the bucket, then press <b>Replace</b> on a box, or click that colour right on the ${kind}.</p>
+      <p class="note">Every numbered dot is one part. Click a dot (or the part itself), press its bucket, then click any colour: only that part changes.</p>
       <div class="swap-grid"></div>`;
     const grid = box.querySelector(".swap-grid");
     if (!state.colours) grid.append(note("Reading the colours…"));
     list.forEach((x, i) => {
       const card = document.createElement("div"); card.className = "swap-card" + (x.to ? " done" : "");
-      const label = i === 0 ? "Background" : x.share >= .005 ? `${Math.round(x.share * 100)}% of picture` : "Small detail";
+      const label = `Part ${i + 1}` + (x.share >= .005 ? ` · ${Math.round(x.share * 100)}% of the ${kind}` : " · small detail");
       card.innerHTML = `<div class="swap-chips"><i style="background:${x.from}"></i><span>→</span><i class="new" ${x.to ? `style="background:${x.to}"` : ""}>${x.to ? "" : "?"}</i></div>
-        <b>${esc(Book.info(x.from).name)}</b><small>${label} · ${x.from}</small>${x.to ? `<small>now ${esc(Book.info(x.to).name)} · ${x.to}</small>
-        <label>Similar shades <input type="range" min="2" max="35" value="${Math.round(x.range * 100)}"></label>` : ""}
+        <b>${i + 1}. ${esc(Book.info(x.from).name)}</b><small>${label} · ${x.from}</small>${x.to ? `<small>now ${esc(Book.info(x.to).name)} · ${x.to}</small>` : ""}
         <div class="swap-acts"><button class="mini-btn" type="button" data-a="put">Replace</button><label class="mini-btn">Custom<input type="color" value="${(x.to || x.from).toLowerCase()}"></label>${x.to ? '<button class="mini-btn" type="button" data-a="undo">Undo</button>' : ""}</div>`;
       card.querySelector('[data-a="put"]').onclick = () => (S.bucket ? replace(x, S.bucket) : toast("First pick a colour in the bucket."));
       card.querySelector('input[type="color"]').onchange = (e) => replace(x, e.target.value);
       card.querySelector('[data-a="undo"]')?.addEventListener("click", () => { past.push([x, x.to]); x.to = null; render(); redraw(); });
-      card.querySelector('input[type="range"]')?.addEventListener("input", (e) => { x.range = e.target.value / 100; redraw(); });
+      card.onclick = (e) => { if (!e.target.closest("button, label")) window.Dock?.pick(x); };
       card.ondragover = (e) => e.preventDefault();
       card.ondrop = (e) => { const hex = e.dataTransfer.getData("text/plain"); if (!/^#[0-9a-f]{6}$/i.test(hex)) return; e.preventDefault(); e.stopPropagation(); replace(x, hex); };
       grid.append(card);
     });
-    queueMicrotask(() => { if (box.isConnected) { fillParts(); syncPaintUi(); window.Dock?.refresh(); } });
+    queueMicrotask(() => { if (box.isConnected) { fillParts(); syncPaintUi(); window.Dock?.refresh(); api.pins?.(); } });
     box.querySelector('[data-s="orig"]').onclick = () => { state.original = !state.original; render(); redraw(); };
     box.querySelector('[data-s="reset"]').onclick = reset;
+    box.querySelector('[data-s="dots"]').onclick = () => { state.noDots = !state.noDots; render(); api.pins?.(); };
     box.querySelector('[data-s="save"]').onclick = () => savePalette(list.map((x) => x.to || x.from), state.name);
   };
   function replace(x, hex) {
-    past.push([x, x.to]); x.to = hex.toUpperCase(); if (!x.range) x.range = defaultRange(state.colours, x);
+    past.push([x, x.to]); x.to = hex.toUpperCase(); if (!x.range) x.range = 1; state.selected = null;
     state.original = false; render(); redraw(); toast(`${Book.info(x.from).name} replaced with ${Book.info(x.to).name}`);
   }
   // A colour clicked on the picture itself.
@@ -131,9 +239,11 @@ function colourPanel(box, state, kind, redraw) {
     if (S.bucket) replace(x, S.bucket); else { render(); toast(`That is ${Book.info(x.from).name} ${x.from}. Pick a new colour in the bucket, then click again.`); }
   }
   const clear = (x) => { past.push([x, x.to]); x.to = null; render(); redraw(); };
+  const select = (x) => { state.selected = x || null; redraw(); api.pins?.(); };
   // Hand the colours out again: position i now shows colours[i].
-  const arrange = (colours) => { state.colours.forEach((x, i) => { past.push([x, x.to]); x.to = colours[i] === x.from ? null : colours[i]; if (!x.range) x.range = defaultRange(state.colours, x); }); state.original = false; render(); redraw(); };
-  const api = { render, clicked, replace, arrange, clear, undo, reset, canUndo: () => past.length > 0 };
+  const arrange = (colours) => { state.colours.forEach((x, i) => { past.push([x, x.to]); x.to = colours[i] === x.from ? null : colours[i]; x.range = 1; }); state.original = false; render(); redraw(); };
+  const api = { render, clicked, replace, arrange, clear, undo, reset, select, canUndo: () => past.length > 0 };
+  const draw0 = render; api.render = () => { draw0(); api.pins?.(); };
   window.activeMedia = { box, state, panel: api };
   return api;
 }
@@ -153,14 +263,59 @@ function pixelAt(e, canvas, source, w, h) {
   const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d"); g.drawImage(source, Math.floor(x), Math.floor(y), 1, 1, 0, 0, 1, 1);
   return hexOf([...g.getImageData(0, 0, 1, 1).data].slice(0, 3));
 }
+// Numbered dots on top of the picture or video, one per part.
+function dotLayer(own, canvas, state, panel) {
+  const layer = own.querySelector(".part-dots") || own.appendChild(Object.assign(document.createElement("div"), { className: "part-dots" }));
+  const place = () => {
+    layer.innerHTML = ""; if (state.noDots || !canvas.width) return;
+    const r = canvas.getBoundingClientRect(), o = own.getBoundingClientRect(), k = Math.min(r.width / canvas.width, r.height / canvas.height);
+    const cw = canvas.width * k, ch = canvas.height * k, left = r.left - o.left + (r.width - cw) / 2, top = r.top - o.top + (r.height - ch) / 2;
+    const cx = Number(canvas.dataset.cx) || 1, cy = Number(canvas.dataset.cy) || 1;
+    (state.colours || []).forEach((x, i) => {
+      if (!x.pin || x.hidden) return;
+      const u = (x.pin[0] - .5) / cx + .5, v = (x.pin[1] - .5) / cy + .5; if (u < .02 || v < .02 || u > .98 || v > .98) return;
+      const b = document.createElement("button"); b.type = "button"; b.className = "part-dot" + (state.selected === x ? " on" : "") + (x.to ? " done" : "");
+      b.style.left = left + u * cw + "px"; b.style.top = top + v * ch + "px"; b.style.setProperty("--c", x.to || x.from); b.style.color = onColor(x.to || x.from);
+      b.textContent = i + 1; b.title = `Part ${i + 1} · ${Book.info(x.to || x.from).name} ${x.to || x.from}`;
+      b.onclick = (e) => { e.stopPropagation(); window.Dock?.pick(x); };
+      b.ondragover = (e) => e.preventDefault();
+      b.ondrop = (e) => { const hex = e.dataTransfer.getData("text/plain"); if (/^#[0-9a-f]{6}$/i.test(hex)) { e.preventDefault(); e.stopPropagation(); panel.replace(x, hex); } };
+      layer.append(b);
+    });
+  };
+  new ResizeObserver(place).observe(own);
+  panel.pins = place;
+  return place;
+}
+// Which part of a picture sits under the pointer.
+function partAt(e, canvas, seg) {
+  const r = canvas.getBoundingClientRect(), k = Math.min(r.width / canvas.width, r.height / canvas.height);
+  const u = (e.clientX - r.left - (r.width - canvas.width * k) / 2) / (canvas.width * k), v = (e.clientY - r.top - (r.height - canvas.height * k) / 2) / (canvas.height * k);
+  if (u < 0 || v < 0 || u >= 1 || v >= 1) return -1;
+  const x = (u - .5) * (Number(canvas.dataset.cx) || 1) + .5, y = (v - .5) * (Number(canvas.dataset.cy) || 1) + .5;
+  return seg.parts[Math.min(seg.H - 1, Math.floor(y * seg.H)) * seg.W + Math.min(seg.W - 1, Math.floor(x * seg.W))];
+}
 function wireCanvas(canvas, panel, source, size) {
   const hit = (e) => { const [w, h] = size(); return w ? pixelAt(e, canvas, source, w, h) : null; };
-  canvas.onclick = (e) => { const hex = hit(e); if (hex) panel.clicked(hex); };
+  canvas.onclick = (e) => { const hex = hit(e); if (!hex) return; const list = window.activeMedia?.state.colours || [];
+    const x = list.reduce((best, c) => (!best || apart(c.from, hex) < apart(best.from, hex) ? c : best), null); if (x) window.Dock?.pick(x); else panel.clicked(hex); };
   canvas.ondragover = (e) => e.preventDefault();
   canvas.ondrop = (e) => { const hex = e.dataTransfer.getData("text/plain"), under = hit(e); if (!under || !/^#[0-9a-f]{6}$/i.test(hex)) return; e.preventDefault(); e.stopPropagation(); setBucket(hex); panel.clicked(under); };
 }
 
 // ---------- Video page ----------
+// Put each colour group's dot where it is on the current frame.
+const dotCanvas = document.createElement("canvas");
+function videoDots(vid, list) {
+  const W = 160, H = Math.max(1, Math.round(W * vid.videoHeight / vid.videoWidth)); dotCanvas.width = W; dotCanvas.height = H;
+  const g = dotCanvas.getContext("2d", { willReadFrequently: true }); g.drawImage(vid, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data, labels = new Uint8Array(W * H), cs = list.map((x) => shade(unit(x.from)));
+  for (let i = 0; i < W * H; i++) {
+    const p = shade([d[i * 4] / 255, d[i * 4 + 1] / 255, d[i * 4 + 2] / 255]); let best = 0, bd = Infinity;
+    cs.forEach((c, k) => { const dd = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2; if (dd < bd) { bd = dd; best = k; } }); labels[i] = best;
+  }
+  deepest(labels, W, H, list.length).forEach((s, k) => { list[k].pin = s.pin; list[k].hidden = s.share < .004; });
+}
 // Look at several moments of the clip, using a second hidden player.
 function scanVideo(url) {
   return new Promise((ok, no) => {
@@ -187,7 +342,8 @@ function setupVideo(root) {
   const draw = painter(canvas);
   if (!draw) { box.hidden = true; return toast("This browser cannot recolour video (WebGL is off)."); }
   const panel = colourPanel(box, videoState, "video", () => {});
-  let recorder = null, ready = false;
+  let recorder = null, ready = false, lastDots = 0;
+  const dots = dotLayer(own, canvas, videoState, panel);
   vid.onloadedmetadata = () => { window.Dock?.fit(); vid.currentTime = videoState.time || 0; };
   vid.onloadeddata = () => { ready = true; if (!videoState.paused) vid.play().catch(() => {}); label(); };
   vid.onplay = vid.onpause = label;
@@ -199,7 +355,9 @@ function setupVideo(root) {
     if (canvas.isConnected) attached = true;
     else if (attached) { vid.pause(); recorder?.cancel(); draw.free(); return; }
     if (ready && vid.videoWidth && vid.readyState >= 2) {
-      draw.draw(vid, vid.videoWidth, vid.videoHeight, videoState.colours || [], videoState.original && !recorder);
+      const list = videoState.colours || [];
+      draw.draw(vid, vid.videoWidth, vid.videoHeight, list, videoState.original && !recorder, { sel: recorder ? -1 : list.indexOf(videoState.selected), hasSel: !recorder && !!videoState.selected });
+      if (!recorder && performance.now() - lastDots > 900 && list.length) { lastDots = performance.now(); videoDots(vid, list); dots(); }
       if (!recorder) videoState.time = vid.currentTime;
       if (vid.duration && document.activeElement !== seek) seek.value = vid.currentTime / vid.duration * 1000;
       if (recorder) save.textContent = `● Recording ${Math.round(vid.currentTime / (vid.duration || 1) * 100)}% (click to cancel)`;
@@ -251,17 +409,27 @@ function setupImage(root) {
   const img = new Image();
   const size = () => [img.naturalWidth || 1200, img.naturalHeight || 800];
   let source = img;
-  const redraw = () => { if (img.complete && source) draw.draw(source, source.width || size()[0], source.height || size()[1], imageState.colours || [], imageState.original); };
+  let seg = null;
+  const redraw = (clean) => { if (img.complete && source) draw.draw(source, source.width || size()[0], source.height || size()[1], imageState.colours || [], imageState.original, seg ? { map: { W: seg.W, H: seg.H, data: partMap(seg, imageState.colours, imageState.selected, clean) }, hasSel: !clean && !!imageState.selected } : {}); };
   const panel = colourPanel(list, imageState, "image", redraw);
   window.activeMedia.redraw = redraw;
+  const dots = dotLayer(own, canvas, imageState, panel);
   img.onload = () => {
     const [w, h] = size(), k = Math.min(1, 2400 / Math.max(w, h));
     source = document.createElement("canvas"); source.width = Math.round(w * k); source.height = Math.round(h * k); source.getContext("2d").drawImage(img, 0, 0, source.width, source.height);
-    if (!imageState.colours) { const bins = new Map(); countColours(bins, source, source.width, source.height); imageState.colours = mainColours(bins); }
-    panel.render(); redraw(); window.Dock?.fit(); wireCanvas(canvas, panel, source, () => [source.width, source.height]);
+    const bins = new Map(); countColours(bins, source, source.width, source.height);
+    seg = segment(source, mainColours(bins, 12).map((x) => x.from));
+    // Keep earlier changes when the same picture comes back (same parts in the same order).
+    const old = imageState.colours; imageState.colours = seg.list;
+    if (old?.length === seg.list.length) old.forEach((x, i) => { seg.list[i].to = x.to; });
+    imageState.selected = null;
+    panel.render(); redraw(); window.Dock?.fit(); dots();
+    canvas.onclick = (e) => { const k = partAt(e, canvas, seg); if (k >= 0) window.Dock?.pick(imageState.colours[k]); };
+    canvas.ondragover = (e) => e.preventDefault();
+    canvas.ondrop = (e) => { const hex = e.dataTransfer.getData("text/plain"), k = partAt(e, canvas, seg); if (k < 0 || !/^#[0-9a-f]{6}$/i.test(hex)) return; e.preventDefault(); e.stopPropagation(); panel.replace(imageState.colours[k], hex); };
   };
   img.onerror = () => toast("This browser cannot show that picture.");
   img.src = imageState.url;
   panel.render();
-  q(".i-save").onclick = () => { redraw(); canvas.toBlob((b) => b && download(slug(imageState.name.replace(/\.[^.]+$/, "")) + "-recoloured.png", b)); };
+  q(".i-save").onclick = () => { redraw(true); canvas.toBlob((b) => b && download(slug(imageState.name.replace(/\.[^.]+$/, "")) + "-recoloured.png", b)); };
 }
