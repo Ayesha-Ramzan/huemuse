@@ -860,3 +860,8 @@ aside .font-name { font-size:22px; }
 .font-actions .btn { cursor:pointer; }
 .font-empty { font-size:13px; opacity:.7; }
 aside .font-name { white-space:normal; overflow-wrap:anywhere; }
+/* ---------- App name under the diamond ---------- */
+.diamond::after { content:"Huemuse"; position:absolute; top:calc(100% + 4px); left:50%; transform:translateX(-50%); font:600 14px/1.2 var(--serif, "Cormorant Garamond", Georgia, serif); letter-spacing:.02em; color:#1F1C18; white-space:nowrap; }
+.rail .logo-space { height:72px; }
+body.nav-closed .diamond::after { display:none; }
+@media (max-width:860px) { .diamond { top:6px; } .diamond::after { top:calc(100% + 2px); font-size:11.5px; } }
