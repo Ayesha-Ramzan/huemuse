@@ -1,18 +1,65 @@
-# Huemuse
+<h1 align="center">◈ Huemuse</h1>
 
-Find colour palettes and try them on real work: website designs, your own pictures, videos, logos and HTML/CSS/JS pages.
+<p align="center"><b>Your colours, your muse.</b><br>
+Find a palette you love, then see it at work on real designs, your pictures, videos, logos and your own code.</p>
 
-Plain HTML, CSS and JavaScript with no build step. Open `index.html` in a browser.
+<p align="center">
+<img alt="HTML" src="https://img.shields.io/badge/HTML-1F1C18">
+<img alt="CSS" src="https://img.shields.io/badge/CSS-A83E3A">
+<img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-C9A86A">
+<img alt="No build step" src="https://img.shields.io/badge/build-none-8FD0C0">
+</p>
 
-## Studios
+![Huemuse home page with a five colour palette and featured palettes](docs/home.png)
 
-- **Preview**: website, landing page, mobile app and thumbnail designs, in web, tablet and mobile sizes
-- **Image / Video**: finds the colours inside your file and replaces them one by one, with landscape, portrait and square crops
-- **Logo**: sample brand logos, or import your own
-- **Font** button in the side panel: logo fonts in a list, each shown in its own style; click one to add or replace it on the designs, logo and My Page (Google Fonts need internet; your own font files work too)
-- **My Page**: practise colours on a copy of your own HTML, CSS and JS, then download it
-- **Colour Book**: every colour and palette with a name and number
+## What you can do
 
-Tools on the right: paint any part, import, download, original and current colours, swipe, favourites.
+| Studio | What it does |
+|---|---|
+| **Preview** | Try a palette on a website, landing page, mobile app or thumbnail, and paint single parts |
+| **Image** | Finds the parts of your picture, numbers them, and recolours them one by one |
+| **Video** | Replaces the colours inside your video and records the new one (WebM) |
+| **Logo** | Sample brand logos or your own, downloadable as PNG or SVG |
+| **My Page** | Practise on a copy of your own HTML, CSS and JS with hover editing, then download it |
+| **Colour Book** | 1,100+ colours and 240+ palettes, each with a name and number |
 
-Files you import stay in your browser.
+![Preview studio with the font list in the side panel](docs/studio.png)
+
+## Tools
+
+- **Palettes**: light luxury combinations of 2 to 6 colours, a colour wheel, favourites and readability checks
+- **Font**: logo fonts in a list, each shown in its own style. Click one to add or replace it on the designs, logo and My Page
+- **Size**: desktop, tablet, mobile, landscape, portrait and square; pictures and videos fit without being cut
+- **Paint part, swipe, original and current colours, favourites, download** from the toolbar
+- **Export**: CSS variables, Tailwind, JSON or a hex list
+
+## Run it
+
+No installation and no build step.
+
+```bash
+git clone https://github.com/Ayesha-Ramzan/palette-lab.git
+cd palette-lab
+```
+
+Then open `index.html` in a modern browser (Chrome, Edge or Firefox).
+
+## Good to know
+
+- Your imported files stay in your browser. Your original files are never changed.
+- The free fonts come from Google Fonts, so they need an internet connection. Everything else works offline.
+- The five fonts listed under "From your video" are shown with similar free fonts. Add your own licensed file to use the real one.
+- Colour names and numbers belong to this app; they are not official Pantone codes.
+
+## Project layout
+
+```
+index.html      the page and its templates
+css/            styles
+js/             palettes, studios, tools and fonts (plain scripts)
+docs/           screenshots
+```
+
+---
+
+<p align="center">Made by <b>Ayesha Ramzan</b></p>

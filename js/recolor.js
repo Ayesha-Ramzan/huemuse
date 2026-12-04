@@ -333,6 +333,7 @@ function scanVideo(url) {
     const v = document.createElement("video"), bins = new Map(); v.muted = true; v.preload = "auto";
     let times = null;
     const next = () => (times.length ? (v.currentTime = times.shift()) : ok(mainColours(bins)));
+    setTimeout(() => (bins.size ? ok(mainColours(bins)) : no(new Error("slow"))), 20000); // never wait for ever on a stubborn file
     v.onloadeddata = () => { if (times) return; const d = isFinite(v.duration) ? v.duration : 0; times = d ? [.08, .3, .5, .72, .92].map((t) => t * d) : []; countColours(bins, v, v.videoWidth, v.videoHeight); next(); };
     v.onseeked = () => { countColours(bins, v, v.videoWidth, v.videoHeight); next(); };
     v.onerror = no; v.src = url;

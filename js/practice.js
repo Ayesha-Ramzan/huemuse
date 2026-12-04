@@ -345,6 +345,18 @@
     }
     return before(h, "</body>", later.join("") + loose("js").map((f) => script(text(f))).join("") + (live ? script(`(${helper})(${painting}, ${JSON.stringify(scroll)}, ${JSON.stringify(bucketCursor())}, ${JSON.stringify(window.Dock?.probes() || [])}, ${JSON.stringify(boxMode())}, ${JSON.stringify(boxChain[boxAt] ? { sel: boxChain[boxAt].sel, zone: boxAt ? "" : boxZone } : null)})`) : ""));
   }
+  // Files picked one by one lose their folders. Point the page's links at where each file really is in the download.
+  function relink(page, html) {
+    const fix = (name) => (tag) => {
+      const url = attr(tag, name), found = target(page.name, url); if (!found) return tag;
+      let path; try { path = decodeURIComponent(new URL(url, "http://app/" + page.name).pathname.slice(1)); } catch { return tag; }
+      if (path === found.name) return tag;
+      const from = page.name.split("/").slice(0, -1), to = found.name.split("/");
+      while (from.length && to.length > 1 && from[0] === to[0]) { from.shift(); to.shift(); }
+      return tag.replace(url, () => "../".repeat(from.length) + to.join("/"));
+    };
+    return html.replace(LINK, fix("href")).replace(/<script\b[^>]*>/gi, fix("src"));
+  }
   // Files as downloaded: your own names and folders, with the new colours.
   function outputs() {
     const css = loose("css"), js = loose("js"), general = appRules(), font = window.Fonts?.pageCss(), out = [];
@@ -353,6 +365,7 @@
       let t = recolour(f);
       const kind = kindOf(f.name);
       if (kind === "html") {
+        t = relink(f, t);
         const up = "../".repeat(f.name.split("/").length - 1);
         const add = [...css.map((c) => c.name), ...(newCss ? [newCss] : [])].map((n) => `<link rel="stylesheet" href="${esc(up + n)}">\n`).join("");
         if (add) t = inHead(t, add);
