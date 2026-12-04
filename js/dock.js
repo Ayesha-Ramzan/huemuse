@@ -92,6 +92,15 @@
         set: (hex) => { if (inLab()) window.Lab.setFeature(f, hex, cssValue(f, hex)); else { (own[key()] ||= {})[f[0]] = hex.toUpperCase(); paintSheet(); } render(); },
         clear: () => { if (inLab()) window.Lab.setFeature(f, null); else { delete own[key()]?.[f[0]]; paintSheet(); } render(); } };
     };
+    const b = inLab() && window.Lab.box();
+    if (b) {
+      const inside = `${b.sel}, ${b.sel} *`, rows = b.kind === "text"
+        ? [["Text colour", inside, "color", b.color], ["Highlight behind text", b.sel, "background", b.bg], ["Border", b.sel, "border-color", b.border]]
+        : [["Background", b.sel, "background", b.bg], ["All text inside", inside, "color", b.color], ["Border", b.sel, "border-color", b.border]];
+      const box = [["Selected: " + b.name, rows.map(([label, sel, prop, was]) => { const now = window.Lab.boxColour(sel, prop);
+        return { name: label, now: now || was || "", changed: !!now, set: (hex) => { window.Lab.boxSet(sel, prop, hex); render(); }, clear: () => { window.Lab.boxSet(sel, prop, null); render(); } }; })]];
+      return box;
+    }
     if (inLab()) return Object.entries(FEATURES).map(([group, list]) => [group, list.filter((f) => window.Lab.has(f[0])).map(feature)]).filter(([, list]) => list.length);
     const effects = S.page === "preview" ? Object.values(FEATURES).flat().filter((f) => EFFECTS.includes(f[0]) && onStage(need(f))).map(feature) : [];
     return [["Parts in this " + ({ image: "picture", video: "video", logo: "brand" }[S.page] || "design"), stageParts()], ["Effects", effects]].filter(([, list]) => list.length);
@@ -249,6 +258,7 @@
   // Paint part: select a part, press its bucket, then click any colour. Only that part changes.
   let picked = "", armed = false;
   const findItem = (name) => items().flatMap(([, list]) => list).find((x) => x.name === name);
+  function armFirst() { const first = items()[0]?.[1][0]; picked = first?.name || ""; armed = !!first; render(); }
   function paintPage() {
     const tools = document.createElement("div"); tools.className = "paint-tools";
     tools.innerHTML = `<button class="mini-btn" type="button" data-a="undo" ${$("undo").disabled ? "disabled" : ""}>Undo</button><button class="mini-btn" type="button" data-a="reset">Reset all</button>`;
@@ -256,6 +266,17 @@
     tools.querySelector('[data-a="reset"]').onclick = () => { $("reset-paint").disabled = false; $("reset-paint").click(); syncPaintUi(); render(); };
     body.append(tools, note("1. Click a part.  2. Press its 🪣 bucket.  3. Click any colour. The colour goes only into that part."));
     if (inLab() && !window.Lab.hasFiles()) body.append(note("Import your code first, then its parts will show here."));
+    if (inLab() && window.Lab.hasFiles()) {
+      const b = window.Lab.box(), bar = document.createElement("div"); bar.className = "paint-tools box-tools";
+      bar.innerHTML = b ? `<button class="mini-btn" type="button" data-b="up">↑ Bigger box</button><button class="mini-btn" type="button" data-b="down">↓ Smaller</button><button class="mini-btn" type="button" data-b="done">✕ Done</button>`
+        : `<button class="mini-btn" type="button" data-b="toggle" aria-pressed="${window.Lab.boxesOn()}">${window.Lab.boxesOn() ? "Hide boxes" : "Show dotted boxes"}</button>`;
+      bar.querySelector('[data-b="up"]')?.addEventListener("click", () => { window.Lab.boxBigger(); armFirst(); });
+      bar.querySelector('[data-b="down"]')?.addEventListener("click", () => { window.Lab.boxSmaller(); armFirst(); });
+      bar.querySelector('[data-b="done"]')?.addEventListener("click", () => { window.Lab.boxDone(); picked = ""; armed = false; render(); });
+      bar.querySelector('[data-b="toggle"]')?.addEventListener("click", () => { window.Lab.showBoxes(!window.Lab.boxesOn()); render(); });
+      body.append(bar);
+      if (!b && window.Lab.boxesOn()) body.append(note("Click any dotted box on your page. Gold dashed boxes are sections, blue dotted boxes are text. Then press a bucket and click a colour: only that box changes."));
+    }
     items().forEach(([group, list]) => {
       body.append(heading(group));
       list.forEach((item) => {
@@ -574,6 +595,8 @@
     ratio: () => shapeRatio(),
     reset() { delete own[key()]; paintSheet(); },
     open: show_,
+    // A dotted box on My Page was clicked: show its colours and wait for one.
+    pickBox() { if (open !== "paint") show_("paint"); armFirst(); },
     // A dot or part on a picture/video was clicked: select it and wait for a colour.
     pick(x) {
       const it = items().flatMap(([, list]) => list).find((y) => y.part === x); if (!it) return;

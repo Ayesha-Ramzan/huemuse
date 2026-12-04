@@ -786,3 +786,6 @@ body[data-page="home"] main { padding:16px 18px 32px; }
 #lab-empty.over-sample > div { flex-wrap:nowrap; }
 #lab-empty.over-sample .mid-row { display:flex !important; flex-wrap:nowrap !important; }
 #lab-empty.over-sample .mid-row + .mid-row { display:none !important; }
+
+.box-tools { flex-wrap:wrap; }
+.box-tools [aria-pressed="true"] { background:#1F1C18; color:#fff; border-color:#1F1C18; }
