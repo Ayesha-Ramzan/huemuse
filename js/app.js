@@ -135,6 +135,15 @@ function show(p, ctx) {
   if (S.variantsFor !== p.key && !S.variants.some((v) => v.key === p.key)) { S.variantsFor = null; S.variants = []; }
   renderMain(); markCurrent();
   if (S.page === "lab") window.Lab?.usePalette();
+  paletteToMedia(p);
+}
+// Your own picture or video takes the palette too: dark parts get its dark colours, light parts its light ones.
+function paletteToMedia(p) {
+  const m = window.activeMedia;
+  if (!["image", "video"].includes(S.page) || !m?.box.isConnected || !m.state.colours?.length) return;
+  const pal = [...new Set(Object.values(p.roles))].sort((a, b) => lum(a) - lum(b)), parts = m.state.colours.map((x, i) => [i, lum(x.from)]).sort((a, b) => a[1] - b[1]), out = [];
+  parts.forEach(([i], r) => { out[i] = pal[Math.round(r / Math.max(1, parts.length - 1) * (pal.length - 1))]; });
+  m.panel.arrange(out);
 }
 function markCurrent() {
   document.querySelectorAll(".pal").forEach((el) => el.toggleAttribute("aria-current", !!S.cur && el.dataset.key === S.cur.key));
@@ -368,17 +377,25 @@ function renderAll(body) {
   const q = S.all.q.trim().toLowerCase(), want = parseInt(S.all.filter, 10);
   const items = allCombos().filter((p) => fitsShade(p) && (!want || new Set(p.colors).size === want) &&
     (!q || p.name.toLowerCase().includes(q) || p.colors.some((c) => c.toLowerCase().includes(q) || Book.info(c).name.toLowerCase().includes(q))));
-  $("side-sub").textContent = `${items.length} combos · click a colour for the bucket, or a name to use the whole combo`;
+  $("side-sub").textContent = `${items.length} combos · click one to colour everything with it · 🪣 on a colour takes just that colour`;
   let last = 0;
   items.forEach((p) => {
     const colours = [...new Set(p.colors)];
     if (colours.length !== last) { last = colours.length; body.append(heading(`${last} colour combos`)); }
     const card = document.createElement("div"); card.className = "combo";
     const row = document.createElement("div"); row.className = "combo-row";
-    colours.forEach((c) => { const b = colourButton(c, "", ""); b.title = `${Book.info(c).name} · ${c}`; row.append(b); });
+    // Clicking anywhere on the combo uses the whole palette. The small 🪣 on a colour (or dragging it) takes that one colour.
+    colours.forEach((c) => {
+      const b = colourButton(c, "", ""); b.title = `${Book.info(c).name} · ${c} · click to use the whole palette`;
+      b.onclick = () => { show(p, items); toast(`“${p.name}” applied`); };
+      b.oncontextmenu = (e) => { e.preventDefault(); setBucket(c); toast(`${Book.info(c).name} ${c} in the bucket`); };
+      const one = document.createElement("span"); one.className = "one-colour"; one.textContent = "🪣"; one.title = `Only this colour: ${Book.info(c).name} ${c}`;
+      one.onclick = (e) => { e.stopPropagation(); setBucket(c); copy(c, `${Book.info(c).name} ${c} in the bucket. Now click or drop it on a part.`); };
+      b.append(one); row.append(b);
+    });
     const name = document.createElement("button"); name.className = "combo-name pal"; name.dataset.key = p.key;
     name.innerHTML = `<b>${esc(p.name)}</b><small>${colours.join(" · ")}</small>`;
-    name.onclick = () => show(p, items);
+    name.onclick = () => { show(p, items); toast(`“${p.name}” applied`); };
     card.append(row, name); body.append(card);
   });
   if (!items.length) body.append(note("Nothing matches that search."));
